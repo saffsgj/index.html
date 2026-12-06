@@ -922,8 +922,6 @@
             <h2 class="text-lg font-extrabold">مرحباً بك في الدردشة</h2>
             <p class="text-xs c-muted leading-6">اكتب اسمك فقط للدخول. إضافة الصورة اختيارية ويمكنك تغييرها لاحقاً من ملفك الشخصي.</p>
             <input id="chat-join-name" type="text" maxlength="20" minlength="2" required autocomplete="off" placeholder="اكتب اسمك" class="rounded-2xl c-input outline-none px-4 py-3 text-base text-center placeholder-slate-500" />
-            <input id="chat-join-pw" type="password" maxlength="40" autocomplete="off" placeholder="كلمة مرور (اختيارية لحفظ حسابك)" class="rounded-2xl c-input outline-none px-4 py-3 text-base text-center placeholder-slate-500" />
-            <button id="chat-join-mode" type="button" class="text-[12px] font-bold c-acc underline py-0.5">لدي حساب سابق؟ سجّل الدخول بكلمة المرور</button>
             <div id="chat-join-err" class="jn-err hidden" role="alert">
               <div class="jn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.6v.1"/></svg></div>
               <div class="jn-body">
@@ -2115,21 +2113,12 @@
       let loadT = 0;
       function showLoad(ms) { show($('chat-loading'), true); clearTimeout(loadT); loadT = setTimeout(hideLoad, ms || 12000); }
       function hideLoad() { clearTimeout(loadT); show($('chat-loading'), false); }
-      let joinT = 0, jMode = 'new';
-      const pwEmail = async nk => 'u_' + (await sha('mnq-pw|' + nk)).slice(0, 30) + '@mnq.chat';
-      const hasPw = () => !!(auth && auth.currentUser && auth.currentUser.providerData.some(x => x.providerId === 'password'));
-      async function linkPw(pw, nk) { await auth.currentUser.linkWithCredential(firebase.auth.EmailAuthProvider.credential(await pwEmail(nk), pw)); }
-      const pwErr = e => { const c = e && e.code; return c === 'auth/operation-not-allowed' ? 'فعّل Email/Password في Firebase Authentication' : c === 'auth/requires-recent-login' ? 'سجّل الدخول من جديد ثم أعد المحاولة' : c === 'auth/email-already-in-use' || c === 'auth/credential-already-in-use' ? 'تعذّر ربط هذا الاسم بكلمة مرور' : c === 'auth/weak-password' ? 'كلمة المرور ضعيفة (6 أحرف فأكثر)' : 'تعذّر الحفظ، تحقق من الاتصال'; };
-      const paintMode = () => {
-        const lg = jMode === 'login'; $('chat-join-pw').placeholder = lg ? 'كلمة المرور' : 'كلمة مرور (اختيارية لحفظ حسابك)';
-        $('chat-join-mode').textContent = lg ? 'مستخدم جديد؟ أنشئ حساباً' : 'لدي حساب سابق؟ سجّل الدخول بكلمة المرور';
-        const t = $('chat-join-btn').querySelector('.jb-txt'); if (t && !$('chat-join-btn').disabled) t.textContent = lg ? 'تسجيل الدخول' : 'دخول الدردشة';
-      };
+      let joinT = 0;
       const joinBusy = on => {
         clearTimeout(joinT);
         const btn = $('chat-join-btn'), fm = $('chat-join-form'); if (!btn) return;
         btn.classList.toggle('busy', !!on); fm && fm.classList.toggle('busy', !!on); btn.disabled = !!on;
-        btn.querySelector('.jb-txt').textContent = on ? (jMode === 'login' ? 'جارٍ تسجيل الدخول…' : 'جارٍ إنشاء الحساب…') : (jMode === 'login' ? 'تسجيل الدخول' : 'دخول الدردشة');
+        btn.querySelector('.jb-txt').textContent = on ? 'جارٍ إنشاء الحساب…' : 'دخول الدردشة';
         btn.setAttribute('aria-busy', on ? 'true' : 'false');
         if (on) joinT = setTimeout(() => { joinBusy(false); joining = false; }, 20000);   /* أمان: لا يبقى الزر عالقاً */
       };
@@ -2497,7 +2486,6 @@
         const nk = nkey(v), up = {}; up['profiles/' + myUid + '/name'] = v; up['profiles/' + myUid + '/nameLower'] = nk;
         if (nk !== myKey) { up['names/' + nk] = myUid; if (myKey) up['names/' + myKey] = null; }
         await db.ref().update(up);
-        try { if (hasPw()) await auth.currentUser.updateEmail(await pwEmail(nk)); } catch (e) { console.warn('email sync:', e); }
       }
       function setMyAvatar(a) { avatar = a || ''; if (P[myUid]) P[myUid].avatar = avatar; paintMe(); redecorate(myUid); if (pfMode === 'menu') pfRender(); }
       async function delAllMine() {
@@ -2620,17 +2608,6 @@
         const me = { name, avatar, bio, role: myRole };
         if (pfMode === 'admin') { $('pf-ttl').textContent = 'لوحة إدارة الملتقى'; adminView(B); return; }
         if (pfMode === 'name') { $('pf-ttl').textContent = 'تعديل الاسم'; B.append(pfForm('name')); return; }
-        if (pfMode === 'pw') {
-          $('pf-ttl').textContent = 'حماية الحساب'; const linked = hasPw();
-          const w = mk('div', 'px-4 pb-4 flex flex-col gap-3 text-center'), inp = mk('input', 'rounded-2xl c-input outline-none px-4 py-3 text-base text-center'), ok = mk('button', 'pf-btn pri', linked ? 'تغيير كلمة المرور' : 'حفظ كلمة المرور');
-          inp.type = 'password'; inp.maxLength = 40; inp.placeholder = 'كلمة المرور (6 أحرف فأكثر)'; inp.autocomplete = 'new-password'; ok.type = 'button';
-          ok.onclick = async () => {
-            const pw = inp.value; if (pw.length < 6) { toast('كلمة المرور 6 أحرف على الأقل'); return; }
-            ok.disabled = true;
-            try { if (linked) await auth.currentUser.updatePassword(pw); else await linkPw(pw, myKey); toast('تم حفظ كلمة المرور'); pfMode = 'menu'; pfRender(); } catch (e) { ok.disabled = false; toast(pwErr(e)); }
-          };
-          w.append(mk('p', 'text-[12.5px] c-muted leading-7', (linked ? 'حسابك محمي بكلمة مرور. ' : 'احفظ حسابك حتى تستطيع استرجاعه إذا طلب منك التطبيق التسجيل من جديد أو غيّرت الجهاز. ') + 'اسم الدخول هو اسمك: «' + name + '».'), inp, ok); B.append(w); return;
-        }
         if (pfMode === 'bio') { $('pf-ttl').textContent = bio ? 'تعديل النبذة' : 'إضافة نبذة'; B.append(pfForm('bio')); return; }
         if (pfMode === 'confirm') {
           $('pf-ttl').textContent = 'تأكيد'; const w = mk('div', 'px-3 pb-3 flex flex-col gap-4 text-center'), row = mk('div', 'flex gap-2'), ok = mk('button', 'pf-btn dng', pfConfirm.label), no = mk('button', 'pf-btn sec', 'إلغاء'); ok.type = no.type = 'button';
@@ -2647,7 +2624,6 @@
           dl.onclick = () => pfAsk('سيتم حذف جميع رسائل الدردشة لدى الجميع نهائياً ولا يمكن التراجع. هل أنت متأكد؟', 'حذف الكل', async () => { let n = 0; try { n = await delAllChat(); } catch (e) { toast(denied(e) ? 'لا تملك صلاحية الحذف في قواعد Firebase' : 'تعذّر الحذف'); pfMode = 'menu'; pfRender(); return; } pfMode = 'menu'; pfRender(); toast(n ? 'تم حذف ' + n + ' رسالة' : 'لا توجد رسائل لحذفها'); });
           sr.append(dl, ml); L.append(sr);
         }
-        L.append(pfRow(PI.shield, 'حماية الحساب بكلمة مرور', hasPw() ? 'مفعّلة' : 'حتى لا تفقد حسابك', () => { pfMode = 'pw'; pfRender(); }));
         L.append(pfRow(PI.edit, 'تعديل الاسم', name, () => { pfMode = 'name'; pfRender(); }));
         L.append(pfRow(PI.cam, 'تعديل الصورة', avatar ? 'تغيير صورتك الحالية' : 'إضافة صورة (اختياري)', () => $('pf-file').click()));
         if (avatar) L.append(pfRow(PI.x, 'إزالة الصورة', '', () => { db.ref('avatars/' + myUid).remove().then(() => { setMyAvatar(''); toast('تمت إزالة الصورة'); }).catch(() => toast('تعذّر الحذف')); }));
@@ -2801,7 +2777,7 @@
       function detachMe() { if (meRef) { meRef.off(); meRef = null; } }
       function onAuth(u) {
         detachMe();
-        if (!u) { const was = registered; myUid = ''; resetChat(); if (was) toast('تم تسجيل الخروج وحذف حسابك'); return; }
+        if (!u) { const was = registered; myUid = ''; authBakClear(); resetChat(); if (was) toast('تم تسجيل الخروج وحذف حسابك'); return; }
         myUid = u.uid; meRef = db.ref('profiles/' + myUid);
         meRef.on('value', async sn => {
           const v = sn.val();
@@ -2827,15 +2803,40 @@
           if (!$('pf-sheet').classList.contains('hidden') && (pfMode === 'menu')) pfRender();
         }, e => { console.warn('chat profile:', e); toast('تعذّر تحميل حسابك'); });
       }
+      /* ===== نسخة احتياطية لهوية الدخول (localStorage + كوكي) ===== */
+      const AUTH_KEY = 'firebase:authUser:' + CHAT_FB.apiKey + ':chat', BAK = 'mnq_auth_bak';
+      function authBakRead() {
+        let v = null; try { v = localStorage.getItem(BAK); } catch (e) {}
+        if (!v) { try { const m = document.cookie.match(/(?:^|; )mnq_ab=([^;]*)/); if (m) v = decodeURIComponent(m[1]); } catch (e) {} }
+        try { return v ? JSON.parse(v) : null; } catch (e) { return null; }
+      }
+      function authBakWrite(u) {
+        if (!u) return;
+        let j = {}; try { j = u.toJSON ? u.toJSON() : {}; } catch (e) {}
+        const r = (j.stsTokenManager && j.stsTokenManager.refreshToken) || u.refreshToken; if (!r) return;
+        const s = JSON.stringify({ u: u.uid, r, c: j.createdAt || '', l: j.lastLoginAt || '' });
+        try { localStorage.setItem(BAK, s); } catch (e) {}
+        try { document.cookie = 'mnq_ab=' + encodeURIComponent(s) + '; max-age=31536000; path=/; SameSite=Lax'; } catch (e) {}
+      }
+      function authBakClear() {
+        try { localStorage.removeItem(BAK); } catch (e) {}
+        try { document.cookie = 'mnq_ab=; max-age=0; path=/'; } catch (e) {}
+      }
+      function authBakRestore() {
+        try { if (localStorage.getItem(AUTH_KEY)) return; } catch (e) {}
+        const b = authBakRead(); if (!b || !b.u || !b.r) return;
+        const now = String(Date.now()), user = { uid: b.u, displayName: null, photoURL: null, email: null, emailVerified: false, phoneNumber: null, isAnonymous: true, tenantId: null, providerData: [], apiKey: CHAT_FB.apiKey, appName: 'chat', authDomain: CHAT_FB.authDomain, stsTokenManager: { refreshToken: b.r, accessToken: '', expirationTime: 0 }, redirectEventId: null, lastLoginAt: b.l || now, createdAt: b.c || now, multiFactor: { enrolledFactors: [] } };
+        try { localStorage.setItem(AUTH_KEY, JSON.stringify(user)); } catch (e) {}
+      }
       function boot() {
         if (booted) return; booted = true;
         CH = firebase.apps.find(a => a.name === 'chat') || firebase.initializeApp(CHAT_FB, 'chat');
         if (APPCHECK_KEY) { try { CH.appCheck().activate(APPCHECK_KEY, true); } catch (e) { console.warn('appcheck', e); } }
+        authBakRestore();   /* قبل تهيئة المصادقة: نعيد الهوية المحفوظة إن ضاع تخزين IndexedDB (شائع في تطبيقات التغليف على iOS) */
         auth = CH.auth(); db = CH.database();
-        try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {}); } catch (e) {}
+        try { auth.onIdTokenChanged(u => authBakWrite(u)); } catch (e) {}
         /* آبل (ITP) تمسح تخزين المواقع غير المحمية: نطلب تخزيناً دائماً حتى لا يضيع الدخول */
         try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
-        try { const ua = navigator.userAgent; if (/Instagram|FBAN|FBAV|Telegram|Snapchat|TikTok|Line\/|MicroMessenger/i.test(ua) || (/iP(hone|ad|od)/.test(ua) && !/Safari|CriOS|FxiOS/.test(ua))) setTimeout(() => { if (registered && !hasPw()) toast('احمِ حسابك بكلمة مرور من ملفك الشخصي حتى لا تفقده'); }, 6000); } catch (e) {}
         db.ref('.info/connected').on('value', sn => {
           clearTimeout(bnT);
           if (sn.val() === true) { $('chat-banner').classList.add('hidden'); goPresent(); }
@@ -3024,26 +3025,11 @@
         e.target.value = '';
       });
       $('chat-join-rm').onclick = () => { pending = ''; paintJoin(); };
-      $('chat-join-mode').onclick = () => { jMode = jMode === 'login' ? 'new' : 'login'; nameTaken(false); paintMode(); };
       $('chat-join-name').addEventListener('input', () => { paintJoin(); if (!$('chat-join-err').classList.contains('hidden')) nameTaken(false); });
       $('chat-join-form').addEventListener('submit', async e => {
         e.preventDefault(); if (joining) return;
         if (!CFG_OK || !auth) { toast('لم تُضبط قاعدة الدردشة بعد'); return; }
         const v = cleanName($('chat-join-name').value); if (v.length < 2) { toast('الاسم قصير جداً'); return; }
-        const pw = $('chat-join-pw').value;
-        if (jMode === 'login') {
-          if (pw.length < 6) { toast('اكتب كلمة المرور'); return; }
-          nameTaken(false); joinBusy(true);
-          try {
-            await auth.signInWithEmailAndPassword(await pwEmail(nkey(v)), pw);
-            setTimeout(() => { if (!$('chat-join').classList.contains('hidden')) joinBusy(false); }, 6000);
-          } catch (x) {
-            console.warn('login:', x); joinBusy(false);
-            toast(x && x.code === 'auth/operation-not-allowed' ? 'فعّل Email/Password في Firebase Authentication' : (x && /user-not-found|wrong-password|invalid-credential|invalid-login/.test(x.code || '')) ? 'الاسم أو كلمة المرور غير صحيحة' : 'تعذّر تسجيل الدخول، تحقق من الاتصال');
-          }
-          return;
-        }
-        if (pw && pw.length < 6) { toast('كلمة المرور 6 أحرف على الأقل'); return; }
         joining = true; nameTaken(false); joinBusy(true);
         const av = pending !== null ? pending : avatar;
         try {
@@ -3057,7 +3043,6 @@
           if (av) up['avatars/' + uid] = av;
           avatar = av || '';
           await db.ref().update(up);
-          if (pw) { try { await linkPw(pw, key); } catch (x) { console.warn('link:', x); toast('تم إنشاء الحساب لكن ' + pwErr(x)); } }
           joining = false;                       /* الخادم قبل الاسم: الآن فقط ندخل الدردشة */
           if (auth.currentUser) onAuth(auth.currentUser);
         } catch (x) {
