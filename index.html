@@ -2651,7 +2651,13 @@
         return { id: sn.key, uid: v.uid === myUid ? 'me' : v.uid, ruid: v.uid, name: san(v.name) || 'مستخدم', text: san(v.text), raw: String(v.text == null ? '' : v.text), ts: v.ts || Date.now(), edited: !!v.edited,
           reply: rp ? { id: rp.id, uid: rp.uid === myUid ? 'me' : rp.uid, name: san(rp.name), text: san(rp.text) } : null, rx: v.rx || null };
       };
-      function onAdd(sn) { if (!sn.val() || recs.has(sn.key)) return; addMsg(toMsg(sn), !ready); }
+      function onAdd(sn, prev) {
+        if (!sn.val() || recs.has(sn.key)) return;
+        const m = toMsg(sn);
+        /* عند حذف رسالة حديثة تنزلق نافذة آخر 50 فتعود رسالة قديمة كأنها جديدة: نتجاهلها (لا تُضاف أسفل القائمة) */
+        if (ready && prev == null && recs.size) { let mx = 0; recs.forEach(r => { if (r.m.ts > mx) mx = r.m.ts; }); if (m.ts < mx) return; }
+        addMsg(m, !ready);
+      }
       function onChg(sn) {
         const r = recs.get(sn.key), v = sn.val(); if (!r || r.deleted || !v) return;
         r.m.text = san(v.text) || r.m.text; r.m.edited = !!v.edited; if (v.ts) r.m.ts = v.ts; renderBody(r); renderTime(r); applyRx(r, v.rx);
