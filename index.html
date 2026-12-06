@@ -272,6 +272,9 @@
     #chat-list{position:relative;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
     img.emo{display:inline-block;width:1.3em;height:1.3em;vertical-align:-0.3em;margin:0 1px}
     .cm-b{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+    .cm-b{min-width:0;max-width:100%;overflow:hidden}
+    .cm-q{min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box}
+    .cm-q>p{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .c-rx{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--chip);border:1px solid var(--line);color:#c4c8cc}
     .c-rx.on{background:rgba(104,166,210,.18);border-color:var(--acc);color:#dcecf7} .c-rx img.emo{width:1.2em;height:1.2em;margin:0}
     @keyframes cflash{0%,100%{filter:none;box-shadow:none}30%{filter:brightness(1.4);box-shadow:0 0 0 3px rgba(104,166,210,.6)}}
@@ -896,7 +899,7 @@
         </div>
 
         <div class="shrink-0 px-3 pb-2 pt-1 flex items-end gap-2">
-          <textarea id="chat-input" rows="1" maxlength="500" placeholder="اكتب رسالتك…" class="flex-1 min-w-0 max-h-28 resize-none rounded-2xl c-input outline-none px-4 py-2.5 text-base leading-6 placeholder-slate-500"></textarea>
+          <textarea id="chat-input" rows="1" maxlength="500" spellcheck="false" autocomplete="off" autocorrect="off" enterkeyhint="send" placeholder="اكتب رسالتك…" class="flex-1 min-w-0 max-h-28 resize-none rounded-2xl c-input outline-none px-4 py-2.5 text-base leading-6 placeholder-slate-500"></textarea>
           <button id="chat-send" type="button" aria-label="إرسال" class="shrink-0 w-11 h-11 rounded-full c-btn flex items-center justify-center active:scale-95 transition"><svg viewBox="0 0 24 24" class="w-5 h-5 -scale-x-100" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
         </div>
 
@@ -2014,7 +2017,16 @@
       const atBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 90;
       const toast = t => { const e = $('chat-toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.add('hidden'), 2200); };
       const svg = d => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
-      const resizeTa = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 112) + 'px'; };
+      let rzRaf = 0, rzH = 0;
+      const resizeTa = () => {
+        if (rzRaf) return;
+        rzRaf = requestAnimationFrame(() => {
+          rzRaf = 0; const v = ta.value;
+          if (!v) { if (rzH) { ta.style.height = ''; rzH = 0; } return; }
+          ta.style.height = 'auto'; const h = Math.min(ta.scrollHeight, 112);
+          if (h !== rzH) { rzH = h; } ta.style.height = h + 'px';
+        });
+      };
 
       /* ----- إيموجي بنمط iOS ----- */
       function emo(str) {
@@ -2291,16 +2303,17 @@
         const wrap = mk('div', 'flex flex-col min-w-0 max-w-[78%] ' + (mine ? 'items-start' : 'items-end'));
         const b = mk('div', 'cm-b px-3 py-1.5 rounded-2xl text-sm leading-6 ' + (mine ? 'c-mine rounded-tr-md' : 'c-other rounded-tl-md'));
         const hd = mk('div', 'items-center gap-1.5 flex-wrap hidden'); b.append(hd);
+        let qEl = null;
         if (m.reply) {
-          const q = mk('div', 'mb-1 px-2 py-1 rounded-lg border-r-4 text-[11px] leading-5'); q.style.cssText = 'background:rgba(0,0,0,.22);border-right-color:' + (mine ? '#dcecf7' : 'var(--acc)');
-          q.append(mk('p', 'font-extrabold truncate', m.reply.name), mk('p', 'truncate opacity-80', m.reply.text));
+          const q = mk('div', 'cm-q mb-1 px-2 py-1 rounded-lg border-r-4 text-[11px] leading-5'); q.style.cssText = 'background:rgba(0,0,0,.22);border-right-color:' + (mine ? '#dcecf7' : 'var(--acc)');
+          const qn = mk('p', 'font-extrabold truncate', m.reply.name); q.append(qn, mk('p', 'truncate opacity-80', m.reply.text)); qEl = qn;
           q.onclick = e => { e.stopPropagation(); recs.has(m.reply.id) ? goTo(m.reply.id) : toast('الرسالة الأصلية غير متاحة'); }; b.append(q);
         }
         const body = mk('div', 'whitespace-pre-wrap break-words'), tm = mk('p', 'text-[10px] leading-4 mt-0.5'); tm.style.marginInlineStart = 'auto'; tm.style.color = mine ? 'rgba(255,255,255,.7)' : 'var(--muted)';
         const rp = mk('button', 'c-rp items-center gap-1 hidden'); rp.type = 'button';
         rp.onclick = e => { e.stopPropagation(); const t = recs.get(id); if (t && t.replies.length) { goTo(t.replies[t.rpi % t.replies.length]); t.rpi++; } };
         const foot = mk('div', 'flex items-center justify-between gap-3 mt-0.5'); foot.append(rp, tm); b.append(body, foot);
-        const rx = mk('div', 'hidden flex-wrap gap-1 mt-1'), r = { id, m, row, b, body, tm, rp, rx, mine, deleted: false, rxm: new Map(), replies: [], rpi: 0, av: av0, hd, grouped: !!grouped, avKey: '' };
+        const rx = mk('div', 'hidden flex-wrap gap-1 mt-1'), r = { id, m, row, b, body, tm, rp, rx, mine, deleted: false, rxm: new Map(), replies: [], rpi: 0, qn: qEl, av: av0, hd, grouped: !!grouped, avKey: '' };
         recs.set(id, r); rowId.set(row, id); renderBody(r); renderTime(r); applyRx(r, m.rx, true); decorate(r); loadProf(r);
         if (m.reply && m.reply.id && recs.has(m.reply.id)) { const tr = recs.get(m.reply.id); tr.replies.push(id); renderReplies(tr, !quiet); }
         let timer = 0, lp = false, sx = 0, sy = 0;
@@ -2375,8 +2388,23 @@
         if (p.role) r.hd.append(badgeEl(p.role));
         const has = !!r.hd.firstChild; r.hd.classList.toggle('hidden', !has); r.hd.classList.toggle('flex', has);
       }
-      const loadProf = r => { if (db) getProfile(r.m.ruid).then(() => decorate(r)); };
-      const redecorate = uid => recs.forEach(r => { if (r.m.ruid === uid) decorate(r); });
+      const loadProf = r => { if (db) getProfile(r.m.ruid).then(() => { decorate(r); watchName(r.m.ruid); }); };
+      const redecorate = uid => recs.forEach(r => {
+        if (r.m.ruid === uid) decorate(r);
+        if (r.qn && r.m.reply) { const tr = recs.get(r.m.reply.id), p = P[uid]; if (tr && tr.m.ruid === uid && p && !p.deleted && p.name) { r.m.reply.name = p.name; r.qn.textContent = p.name; } }
+      });
+      /* مراقبة تغيّر اسم أي مستخدم فوراً */
+      const NW = {};
+      function watchName(uid) {
+        if (!db || !uid || NW[uid] || uid === myUid) return;
+        NW[uid] = db.ref('profiles/' + uid + '/name');
+        NW[uid].on('value', sn => {
+          const v = sn.val(), c = P[uid];
+          if (!v || !c || c.name === v) return;
+          c.name = v; c.deleted = false; redecorate(uid);
+        }, () => {});
+      }
+      function unwatchNames() { Object.keys(NW).forEach(u => { try { NW[u].off(); } catch (e) {} delete NW[u]; }); }
 
       /* ===== الإرسال ===== */
       function send() {
@@ -2385,9 +2413,13 @@
         if (editing) {
           const r = editing;
           if (t !== r.m.text) {
-            r.m.text = t; r.m.edited = true; renderBody(r); renderTime(r);
+            const oldT = r.m.text, oldE = r.m.edited;
+            r.m.text = t; r.m.raw = t; r.m.edited = true; renderBody(r); renderTime(r);
             const up = {}; up['messages/' + r.id + '/text'] = t; up['messages/' + r.id + '/edited'] = true;
-            db.ref().update(up).catch(() => toast('تعذّر حفظ التعديل'));
+            db.ref().update(up).catch(e => {
+              console.warn('edit:', e); r.m.text = oldT; r.m.raw = oldT; r.m.edited = oldE; renderBody(r); renderTime(r);
+              toast(denied(e) ? 'تعذّر التعديل: لا تملك الصلاحية (قواعد الحماية)' : 'تعذّر حفظ التعديل');
+            });
           }
           cancelCompose(); return;
         }
@@ -2589,6 +2621,9 @@
       const tcol = n => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TCOL[h % TCOL.length]; };
       function paintTyping() {
         const box = $('chat-typing'), arr = [...typers.values()], was = box._n || []; clearTimeout(box._t);
+        const sig = arr.map(t => t.name + '#' + ((t.avatar || '').length)).join('|');
+        if (sig === box._sig && (arr.length ? box.firstChild : true)) return;   /* لا نعيد بناء المؤشر (وصور base64) إن لم يتغير شيء */
+        box._sig = sig;
         if (!arr.length) { if (box.firstChild) box.firstChild.classList.add('out'); box._n = []; box._t = setTimeout(() => box.replaceChildren(), 220); return; }
         const n = arr.length, f = x => x.split(' ')[0], ar = k => k.toLocaleString('ar-EG');
         const txt = n === 1 ? f(arr[0].name) + ' يكتب' : n === 2 ? f(arr[0].name) + ' و' + f(arr[1].name) + ' يكتبان' : f(arr[0].name) + ' و' + ar(n - 1) + ' آخرين يكتبون';
@@ -2685,14 +2720,14 @@
         typRef = db.ref('typing');
         typRef.on('value', sn => {
           typers.clear(); const v = sn.val() || {};
-          Object.keys(v).forEach(u => { if (u === myUid) return; const c = P[u]; typers.set(u, { name: v[u], avatar: (c && c.avatar) || '' }); if (!c) getProfile(u).catch(() => {}); });
+          Object.keys(v).forEach(u => { if (u === myUid) return; const c = P[u]; typers.set(u, { name: v[u], avatar: (c && c.avatar) || '' }); if (c && v[u] && c.name !== v[u] && !c.deleted) { c.name = v[u]; redecorate(u); } if (!c) getProfile(u).catch(() => {}); });
           paintTyping();
         }, () => {});
         rRef = db.ref('radio'); rRef.on('value', sn => { rebuildRadio(sn.val()); if (adTab === 'radio' && pfMode === 'admin' && !$('pf-sheet').classList.contains('hidden')) pfRender(); }, () => {});
       }
       function stopLive() { clearInterval(pruneT); if (presQ) { presQ.off(); presQ = null; } dropPresence(); paintOnline(null); if (mq) { mq.off(); mq = null; } if (typRef) { typRef.off(); typRef = null; } if (rRef) { rRef.off(); rRef = null; } live = false; ready = false; }
       function resetChat() {
-        stopLive(); try { io.disconnect(); } catch (e) {}
+        stopLive(); unwatchNames(); try { io.disconnect(); } catch (e) {}
         unwatchMute(); setMuted(false); rebuildRadio(null); if (radio) radio.pause();
         list.replaceChildren(); recs.clear(); rowId.clear(); mentions = []; lastMsg = null; lastDay = ''; typers.clear(); paintTyping(); updAt(); updBtns();
         name = avatar = bio = myRole = myKey = ''; registered = false; cancelCompose(); closeProfile(); paintMe(); showJoin();
