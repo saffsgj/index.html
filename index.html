@@ -568,6 +568,14 @@
     html.theme-light #chat-app .c-chip{ border-color:#d3d9e1; }
     html.theme-light #chat-app .c-input::placeholder{ color:#7a8291; opacity:1; }
 </style>
+  <style>
+    /* ===== صفحة المكتبة ===== */
+    @keyframes libIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .lib-in { animation: libIn .35s ease both; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
+    .lib-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-[100dvh] flex flex-col justify-between overflow-hidden selection:bg-amber-500 selection:text-slate-950 w-full relative">
   <!-- ==================== شريط الإعلان (يحل محل الهيدر) ==================== -->
@@ -766,7 +774,7 @@
 
         
         <!-- بطاقة الكتب والملازم والمرشحات -->
-        <a href="https://sites.google.com/view/ff7y/%D8%A7%D9%84%D8%B3%D8%A7%D8%AF%D8%B3-%D8%A7%D9%84%D9%85%D9%87%D9%86%D9%8A" target="_blank" rel="noopener" class="group relative flex flex-col items-center justify-center gap-2 p-5 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl overflow-hidden active:scale-[0.98] transition-all duration-300">
+        <button type="button" onclick="switchTab('library')" class="group relative flex flex-col items-center justify-center gap-2 p-5 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl overflow-hidden active:scale-[0.98] transition-all duration-300">
           <div class="absolute inset-0 bg-gradient-to-br from-sky-500/10 to-indigo-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
           <div class="absolute -top-10 -left-10 w-24 h-24 bg-sky-500/20 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -778,7 +786,7 @@
 
           <h3 class="text-sm font-extrabold text-slate-100 z-10 text-center leading-snug">الكتب والملازم والمرشحات</h3>
           <span class="text-[10px] text-sky-400 font-bold z-10">اضغط للدخول</span>
-        </a>
+        </button>
 
         <!-- بطاقة اعدادية اور -->
         <a href="https://or-sage.vercel.app/" target="_blank" rel="noopener" class="group relative flex flex-col items-center justify-center gap-2 p-5 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl overflow-hidden active:scale-[0.98] transition-all duration-300">
@@ -922,6 +930,7 @@
             <h2 class="text-lg font-extrabold">مرحباً بك في الدردشة</h2>
             <p class="text-xs c-muted leading-6">اكتب اسمك فقط للدخول. إضافة الصورة اختيارية ويمكنك تغييرها لاحقاً من ملفك الشخصي.</p>
             <input id="chat-join-name" type="text" maxlength="20" minlength="2" required autocomplete="off" placeholder="اكتب اسمك" class="rounded-2xl c-input outline-none px-4 py-3 text-base text-center placeholder-slate-500" />
+            <input id="chat-join-code" type="text" inputmode="numeric" dir="ltr" maxlength="12" autocomplete="off" placeholder="المعرف، مثال: 482913#" class="hidden rounded-2xl c-input outline-none px-4 py-3 text-base text-center placeholder-slate-500" />
             <div id="chat-join-err" class="jn-err hidden" role="alert">
               <div class="jn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.6v.1"/></svg></div>
               <div class="jn-body">
@@ -931,8 +940,28 @@
               </div>
             </div>
             <button id="chat-join-btn" type="submit" class="rounded-2xl c-btn font-extrabold py-3 active:scale-[0.98] transition"><span class="jb-spin" aria-hidden="true"></span><span class="jb-txt">دخول الدردشة</span></button>
+            <button id="chat-join-mode" type="button" class="text-[12px] font-bold underline c-muted py-1">لديّ حساب سابق؟ استرجاعه بالمعرف</button>
             <button type="button" onclick="exitChatFullscreen()" class="text-[12px] font-bold c-muted py-1">رجوع</button>
           </form>
+        </div>
+
+        <!-- بطاقة الحساب (الاسم + المعرف) -->
+        <div id="chat-card" class="hidden absolute inset-0 z-30 items-center justify-center p-5" style="background:rgba(0,0,0,.92)">
+          <div class="w-full max-w-xs flex flex-col gap-3 text-center">
+            <div id="cc-box" class="rounded-3xl p-5 flex flex-col items-center gap-2" style="background:linear-gradient(160deg,#16202b,#0b0f14);border:1px solid rgba(255,255,255,.14)">
+              <span id="cc-av" class="block w-20 h-20"></span>
+              <p class="text-[11px] c-muted">منصة منقذ المهني · بطاقة الحساب</p>
+              <p id="cc-name" class="text-xl font-extrabold break-all"></p>
+              <p class="text-[11px] c-muted mt-1">المعرف</p>
+              <p id="cc-code" dir="ltr" class="text-3xl font-extrabold tracking-widest" style="letter-spacing:.18em"></p>
+            </div>
+            <p class="text-[12px] c-muted leading-6">احفظ هذه البطاقة. إذا خرجت من التطبيق أو غيّرت جهازك فاختر «استرجاع الحساب» وأدخل اسمك والمعرف. لا تشاركها مع أحد.</p>
+            <div class="flex gap-2">
+              <button id="cc-copy" type="button" class="pf-btn pri">نسخ جميع البيانات</button>
+              <button id="cc-save" type="button" class="pf-btn pri">حفظ</button>
+            </div>
+            <button id="cc-close" type="button" class="text-[13px] font-bold c-muted py-1">تم</button>
+          </div>
         </div>
       </div>
 
@@ -1000,6 +1029,26 @@
       </div>
     </div>
 
+    <!-- ---------- صفحة المكتبة (كتب • ملازم • مرشحات • وزاريات) ---------- -->
+    <div id="page-library" class="page-section hidden flex-col h-full w-full transition-all duration-300 relative bg-slate-900 overflow-hidden">
+      <div class="absolute -top-20 -right-20 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-20 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div id="lib-bar" class="hidden relative shrink-0 px-4 pt-3 pb-2.5 border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-xl">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="libBack()" aria-label="رجوع" class="shrink-0 p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/50 text-slate-200 active:scale-95 transition-all">
+            <i data-lucide="arrow-right" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0 flex-1">
+            <h2 id="lib-title" class="text-sm font-extrabold text-slate-100 truncate"></h2>
+            <div id="lib-crumbs" class="flex items-center gap-1.5 text-[10px] text-slate-400 overflow-x-auto whitespace-nowrap no-scrollbar mt-0.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="lib-body" class="relative flex-1 overflow-y-auto px-4 py-4"></div>
+    </div>
+
     <!-- ---------- 5. صفحة المحاضرات (تضمين) ---------- -->
     <div id="page-lectures" class="page-section hidden flex-col h-full w-full transition-all duration-300 relative bg-slate-900">
       
@@ -1033,7 +1082,7 @@
       </button>
       
       <!-- زر المكتبة المعدل مع الحركة التلقائية -->
-      <button id="tab-books" onclick="window.open('https://sites.google.com/view/ff7y/%D8%A7%D9%84%D8%B3%D8%A7%D8%AF%D8%B3-%D8%A7%D9%84%D9%85%D9%87%D9%86%D9%8A', '_blank')" class="nav-tab flex-1 flex flex-col items-center gap-1 transition-all duration-200 relative py-1 px-3 rounded-xl text-slate-400 hover:text-slate-200 overflow-hidden">
+      <button id="tab-library" onclick="switchTab('library')" class="nav-tab flex-1 flex flex-col items-center gap-1 transition-all duration-200 relative py-1 px-3 rounded-xl text-slate-400 hover:text-slate-200 overflow-hidden">
         <i data-lucide="book-open" class="w-6 h-6 z-10 relative transition-all duration-300"></i>
         <span id="dynamic-library-text" class="text-[10px] transition-all duration-300 ease-in-out transform translate-y-0 opacity-100 min-w-[45px] text-center font-semibold block">المكتبة</span>
         <span class="tab-indicator hidden absolute -bottom-1 w-5 h-0.5 bg-amber-400 rounded-full shadow-lg shadow-amber-400"></span>
@@ -1119,7 +1168,7 @@
             <span class="sidebar-active-badge hidden w-2 h-2 rounded-full bg-amber-400 shadow-lg shadow-amber-400"></span>
           </button>
 
-          <button id="menu-item-books" onclick="window.open('https://sites.google.com/view/ff7y/%D8%A7%D9%84%D8%B3%D8%A7%D8%AF%D8%B3-%D8%A7%D9%84%D9%85%D9%87%D9%86%D9%8A', '_blank'); closeMenu();" class="sidebar-nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all group">
+          <button id="menu-item-library" onclick="navigateFromMenu('library')" class="sidebar-nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all group">
             <div class="flex items-center gap-3">
               <div class="sidebar-icon-box p-2 rounded-xl transition-colors"><i data-lucide="book-open" class="w-4 h-4"></i></div>
               <span class="text-xs font-bold">المكتبة والملازم</span>
@@ -1457,6 +1506,7 @@
     window.addEventListener('popstate', (event) => {
       // رجوع (سحب الحافة في الآيفون/زر الهاتف) أثناء فتح الملف الشخصي أو الراديو أو قائمة الرسالة: نغلقها فقط ونبقى في الدردشة
       try { if (window.__chatBack && window.__chatBack()) return; } catch (e) {}
+      try { if (window.__libPop && window.__libPop(event.state)) return; } catch (e) {}
       // إذا كان هناك حالة سابقة مخزنة، نعيده للقسم المناسب
       if (event.state && event.state.tab && event.state.tab !== 'home') {
         switchTab(event.state.tab, true);
@@ -1680,7 +1730,8 @@
       sections: { name: 'أقسام المنصة', subtitle: 'تصفح جميع الأقسام' },
       chat: { name: 'الدردشة', subtitle: '<span class="text-emerald-400 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 relative"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span></span> نشط الآن </span>' },
       market: { name: 'الدورات', subtitle: 'دورات التقوية' },
-      lectures: { name: 'المحاضرات المجانية', subtitle: 'شروحات شاملة' }
+      lectures: { name: 'المحاضرات المجانية', subtitle: 'شروحات شاملة' },
+      library: { name: 'المكتبة', subtitle: 'كتب • ملازم • مرشحات • وزاريات' }
     };
 
     function switchTab(tabKey, isPopState = false) {
@@ -1707,18 +1758,20 @@
       }
 
       currentActiveTab = tabKey;
+      if (tabKey === 'library' && window.libOnEnter) { try { window.libOnEnter(previousTab, isPopState); } catch (e) {} }
       document.querySelectorAll('.page-section').forEach(s => s.classList.add('hidden'));
       
       const targetPage = document.getElementById(`page-${tabKey}`);
       if (targetPage) {
         targetPage.classList.remove('hidden');
-        if (tabKey === 'chat' || tabKey === 'sections' || tabKey === 'market' || tabKey === 'lectures') {
+        if (tabKey === 'chat' || tabKey === 'sections' || tabKey === 'market' || tabKey === 'lectures' || tabKey === 'library') {
           targetPage.classList.add('flex');
         } else {
           document.getElementById('page-chat')?.classList.remove('flex');
           document.getElementById('page-sections')?.classList.remove('flex');
           document.getElementById('page-market')?.classList.remove('flex');
           document.getElementById('page-lectures')?.classList.remove('flex');
+          document.getElementById('page-library')?.classList.remove('flex');
         }
       }
 
@@ -1950,12 +2003,312 @@
     createTextAnimator(
       document.getElementById('dynamic-library-text'), 
       ['المكتبة', 'الأسئلة', 'الوزاريات', 'الكتب', 'الملازم'], 
-      document.querySelector('#tab-books i')
+      document.querySelector('#tab-library i')
     );
 
   </script>
 
 
+
+  <script>
+  /* =====================================================================
+     صفحة المكتبة: الكتب المنهجية • الملازم • المرشحات • الأسئلة الوزارية
+     تعمل على مشروع Firebase مستقل (Realtime Database) ولا ترتبط ببيانات التطبيق الأخرى.
+
+     هيكل البيانات في القاعدة الجديدة:
+       lib/departments/{branchId}/{deptId}            = { name, ord }
+       lib/items/{cat}/{deptId}/{stageId}/{itemId}    = { title, url, cover?, desc?, ord }
+     branchId: industrial | it | agricultural | applied_arts | commerce
+     cat:      books | handouts | candidates | exams
+     stageId:  s1 | s2 | s3
+     ===================================================================== */
+  const LIB_FB = {
+    apiKey: "AIzaSyBLkmnc5V8YNOtZYWznRNp_4MAtBca-AFc",
+    authDomain: "ktab-82192.firebaseapp.com",
+    databaseURL: "https://ktab-82192-default-rtdb.europe-west1.firebasedatabase.app",   /* ← تأكد أنه نفس الرابط الظاهر في Realtime Database داخل لوحة Firebase */
+    projectId: "ktab-82192",
+    storageBucket: "ktab-82192.firebasestorage.app",
+    messagingSenderId: "583946528157",
+    appId: "1:583946528157:web:f8244900e429da6e54fb74"
+  };
+
+  (function () {
+    const LIB_CATS = [
+      { id: 'books',      name: 'الكتب المنهجية',  hint: 'كتب جميع الفروع',     icon: 'book-open',  grad: 'from-sky-400 to-indigo-500',   tc: 'text-sky-400',     glow: 'bg-sky-500/20',     tint: 'from-sky-500/10 to-indigo-500/5',   shadow: 'shadow-sky-500/20' },
+      { id: 'handouts',   name: 'الملازم',          hint: 'ملازم ومذكرات',       icon: 'files',      grad: 'from-amber-400 to-orange-500', tc: 'text-amber-400',   glow: 'bg-amber-500/20',   tint: 'from-amber-500/10 to-orange-500/5', shadow: 'shadow-amber-500/20' },
+      { id: 'candidates', name: 'المرشحات',         hint: 'مرشحات الامتحانات',   icon: 'list-checks', grad: 'from-emerald-400 to-teal-500', tc: 'text-emerald-400', glow: 'bg-emerald-500/20', tint: 'from-emerald-500/10 to-teal-500/5', shadow: 'shadow-emerald-500/20' },
+      { id: 'exams',      name: 'الأسئلة الوزارية', hint: 'أسئلة السنوات السابقة', icon: 'scroll-text', grad: 'from-rose-400 to-pink-500',    tc: 'text-rose-400',    glow: 'bg-rose-500/20',    tint: 'from-rose-500/10 to-pink-500/5',    shadow: 'shadow-rose-500/20' }
+    ];
+    const LIB_BRANCHES = [
+      { id: 'industrial',   name: 'الصناعي',                    icon: 'factory' },
+      { id: 'it',           name: 'الحاسوب وتقنية المعلومات',   icon: 'laptop' },
+      { id: 'agricultural', name: 'الزراعي',                    icon: 'wheat' },
+      { id: 'applied_arts', name: 'الفنون التطبيقية',           icon: 'palette' },
+      { id: 'commerce',     name: 'التجارة',                    icon: 'briefcase' }
+    ];
+    const LIB_STAGES = [
+      { id: 's1', name: 'الأول المهني',           num: '١' },
+      { id: 's2', name: 'الثاني المهني',          num: '٢' },
+      { id: 's3', name: 'الثالث المهني (السادس)', num: '٣' }
+    ];
+
+    const $ = id => document.getElementById(id);
+    const body = $('lib-body'), bar = $('lib-bar'), titleEl = $('lib-title'), crumbs = $('lib-crumbs');
+    let path = [{ step: 'root' }];
+    let libDb = null;
+    const cache = {};
+    const TTL = 60000;
+
+    function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function icon(name, cls) { const i = document.createElement('i'); i.setAttribute('data-lucide', name); i.className = cls || 'w-5 h-5'; return i; }
+    function icons() { try { lucide.createIcons(); } catch (e) {} }
+    function safeUrl(u) { try { const x = new URL(String(u || '').trim()); return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : null; } catch (e) { return null; } }
+    function cur() { return path[path.length - 1]; }
+
+    function getDb() {
+      if (libDb) return libDb;
+      if (!LIB_FB.databaseURL) return null;
+      try {
+        const app = firebase.apps.find(a => a.name === 'lib') || firebase.initializeApp(LIB_FB, 'lib');
+        libDb = app.database();
+      } catch (e) { console.warn('lib firebase:', e); }
+      return libDb;
+    }
+    function load(p) {
+      const hit = cache[p];
+      if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.v);
+      const db = getDb();
+      if (!db) return Promise.reject({ code: 'not-configured' });
+      return new Promise((res, rej) => {
+        const t = setTimeout(() => rej({ code: 'timeout' }), 15000);
+        db.ref(p).once('value').then(s => { clearTimeout(t); cache[p] = { t: Date.now(), v: s.val() }; res(s.val()); })
+          .catch(e => { clearTimeout(t); rej(e); });
+      });
+    }
+    function toList(obj) {
+      if (!obj || typeof obj !== 'object') return [];
+      return Object.entries(obj).map(([id, v]) => typeof v === 'string' ? { id, title: v, name: v } : Object.assign({ id }, v))
+        .sort((a, b) => ((+a.ord || 0) - (+b.ord || 0)) || String(a.name || a.title || '').localeCompare(String(b.name || b.title || ''), 'ar'));
+    }
+
+    /* ---------- عناصر واجهة مشتركة ---------- */
+    function row(o, i) {
+      const b = el('button', 'lib-in w-full flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg active:scale-[0.985] transition-all text-right');
+      b.type = 'button';
+      b.style.animationDelay = Math.min(i, 10) * 45 + 'ms';
+      const ic = el('div', 'shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-tr p-[2px] ' + o.k.grad);
+      const inner = el('div', 'w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center ' + o.k.tc);
+      if (o.num) inner.append(el('span', 'text-lg font-black', o.num)); else inner.append(icon(o.icon, 'w-6 h-6'));
+      ic.append(inner);
+      const t = el('div', 'min-w-0 flex-1');
+      t.append(el('div', 'text-sm font-extrabold text-slate-100 leading-snug', o.title));
+      if (o.sub) t.append(el('div', 'text-[11px] text-slate-400 mt-0.5', o.sub));
+      b.append(ic, t);
+      if (o.views != null) {
+        const medal = o.rank === 1 ? 'bg-amber-500/15 border-amber-500/50 text-amber-300' : o.rank === 2 ? 'bg-slate-300/10 border-slate-300/40 text-slate-200' : o.rank === 3 ? 'bg-orange-500/15 border-orange-500/40 text-orange-300' : 'bg-slate-800/80 border-slate-700/50 text-slate-300';
+        const chip = el('div', 'shrink-0 flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] font-bold ' + medal);
+        chip.title = 'عدد الزيارات';
+        chip.append(icon(o.rank === 1 ? 'flame' : 'eye', 'w-3.5 h-3.5'), el('span', '', (+o.views || 0).toLocaleString('ar-EG')));
+        b.append(chip);
+      }
+      b.append(icon('chevron-left', 'w-5 h-5 text-slate-500 shrink-0'));
+      b.onclick = o.on;
+      return b;
+    }
+    function stateBox(ic, msg, tone, actionText, action) {
+      const w = el('div', 'lib-in flex flex-col items-center text-center gap-3 py-14 px-6');
+      const c = el('div', 'w-16 h-16 rounded-3xl bg-slate-800/70 border border-slate-700/50 flex items-center justify-center ' + (tone || 'text-slate-400'));
+      c.append(icon(ic, 'w-8 h-8'));
+      w.append(c, el('p', 'text-sm text-slate-300 leading-7 font-semibold', msg));
+      if (action) { const b = el('button', 'px-5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-400 text-xs font-bold active:scale-95 transition-all', actionText); b.type = 'button'; b.onclick = action; w.append(b); }
+      return w;
+    }
+    function skeleton(n) {
+      const w = el('div', 'space-y-2.5');
+      for (let i = 0; i < n; i++) w.append(el('div', 'h-[74px] rounded-2xl bg-slate-800/60 animate-pulse'));
+      return w;
+    }
+    function fail(e, retry) {
+      if (e && e.code === 'not-configured') return stateBox('database', 'المكتبة قيد الإعداد حالياً وستتوفر قريباً.', 'text-amber-400');
+      const denied = e && /permission/i.test(String(e.code || e.message || ''));
+      return stateBox('wifi-off', denied ? 'لا تتوفر صلاحية قراءة هذه البيانات حالياً.' : 'تعذّر تحميل البيانات. تأكد من اتصالك بالإنترنت.', 'text-rose-400', 'إعادة المحاولة', retry);
+    }
+
+    /* ---------- التنقل (متوافق مع زر الرجوع في الهاتف) ---------- */
+    function push(e) {
+      path.push(e);
+      try { history.pushState({ tab: 'library', d: path.length - 1 }, '', '#library'); } catch (_) {}
+      render();
+    }
+    window.libBack = function () {
+      if (path.length <= 1) return;
+      const n = path.length;
+      if (history.state && history.state.tab === 'library' && history.state.d === n - 1) {
+        try { history.back(); } catch (_) {}
+        setTimeout(() => { if (path.length === n) { path.pop(); render(); } }, 350);
+      } else { path.pop(); render(); }
+    };
+    window.__libPop = function (st) {
+      if (typeof currentActiveTab === 'undefined' || currentActiveTab !== 'library') return false;
+      if (st && st.tab === 'library') {
+        const d = st.d || 0;
+        if (d + 1 < path.length) path.length = d + 1;
+        render();
+        return true;
+      }
+      return false;
+    };
+    window.libOnEnter = function (prev, isPop) {
+      if (prev !== 'library' || (!isPop && path.length > 1)) { path = [{ step: 'root' }]; render(); }
+    };
+
+    /* ---------- الشاشات ---------- */
+    function vRoot() {
+      const intro = el('div', 'mb-4');
+      intro.append(el('h2', 'text-base font-extrabold text-slate-100', 'المكتبة'), el('p', 'text-xs text-slate-400 mt-1 leading-6', 'اختر القسم الذي تريد تصفحه'));
+      const grid = el('div', 'grid grid-cols-2 gap-3');
+      LIB_CATS.forEach((k, i) => {
+        const b = el('button', 'lib-in group relative flex flex-col items-center justify-center gap-2 p-5 min-h-[160px] rounded-3xl bg-slate-900 border border-slate-800 shadow-xl overflow-hidden active:scale-[0.98] transition-all duration-300');
+        b.type = 'button';
+        b.style.animationDelay = i * 70 + 'ms';
+        const tint = el('div', 'absolute inset-0 bg-gradient-to-br opacity-100 ' + k.tint);
+        const glow = el('div', 'absolute -top-10 ' + (i % 2 ? '-left-10' : '-right-10') + ' w-24 h-24 rounded-full blur-2xl pointer-events-none ' + k.glow);
+        const ic = el('div', 'z-10 w-14 h-14 rounded-2xl bg-gradient-to-tr p-[2px] shadow-lg mb-1 group-active:-translate-y-1 transition-transform ' + k.grad + ' ' + k.shadow);
+        const inner = el('div', 'w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center ' + k.tc);
+        inner.append(icon(k.icon, 'w-7 h-7')); ic.append(inner);
+        b.append(tint, glow, ic,
+          el('h3', 'z-10 text-sm font-extrabold text-slate-100 text-center leading-snug', k.name),
+          el('span', 'z-10 text-[10px] text-slate-400 font-semibold text-center', k.hint),
+          el('span', 'z-10 text-[10px] font-bold ' + k.tc, 'اضغط للدخول'));
+        b.onclick = () => push({ step: 'branch', cat: k });
+        grid.append(b);
+      });
+      body.append(intro, grid);
+    }
+
+    function vBranch(c) {
+      LIB_BRANCHES.forEach((br, i) => body.append(row({ k: c.cat, icon: br.icon, title: br.name, sub: 'اضغط لاختيار القسم', on: () => push({ step: 'dept', cat: c.cat, branch: br }) }, i)));
+    }
+
+    /* ---------- عدّاد زيارات الأقسام: lib/stats/{branchId}/{deptId} = رقم ---------- */
+    const pending = {};
+    function hitDept(bid, did) {
+      const db = getDb(); if (!db) return;
+      const key = bid + '/' + did;
+      if (pending[key]) return;                       /* منع العد المزدوج عند الضغط السريع */
+      const job = db.ref('lib/stats/' + key).transaction(v => (typeof v === 'number' && v >= 0 ? v : 0) + 1)
+        .catch(e => console.warn('lib stats:', e && e.code));
+      pending[key] = job;
+      const done = () => { delete pending[key]; };
+      job.then(done, done);
+    }
+    function loadStats(bid) {
+      const db = getDb(); if (!db) return Promise.resolve({});
+      const waits = Object.keys(pending).map(k => Promise.race([pending[k], new Promise(r => setTimeout(r, 3000))]));
+      return Promise.all(waits).then(() => new Promise(res => {
+        const t = setTimeout(() => res({}), 8000);
+        db.ref('lib/stats/' + bid).once('value').then(s => { clearTimeout(t); res(s.val() || {}); }).catch(() => { clearTimeout(t); res({}); });
+      }));
+    }
+
+    function vDept(c) {
+      body.append(skeleton(4));
+      const go = () => {
+        body.innerHTML = ''; body.append(skeleton(4));
+        Promise.all([load('lib/departments/' + c.branch.id), loadStats(c.branch.id)]).then(([v, st]) => {
+          if (cur() !== c) return;
+          body.innerHTML = '';
+          const list = toList(v).filter(d => d.name);
+          if (!list.length) { body.append(stateBox('folder-open', 'لم تُضف أقسام لهذا الفرع بعد.')); icons(); return; }
+          list.forEach(d => { d.views = Math.max(0, +(st && st[d.id]) || 0); });
+          list.sort((a, b) => b.views - a.views);      /* من الأعلى زيارة إلى الأقل (والتساوي يبقى بترتيب ord) */
+          if (list.length > 1) body.append(el('p', 'text-[11px] text-slate-400 mb-3 font-semibold', 'الأقسام مرتبة حسب الأكثر زيارة'));
+          list.forEach((d, i) => body.append(row({ k: c.cat, icon: 'folder-open', title: d.name, sub: 'اضغط لاختيار المرحلة', views: d.views, rank: d.views > 0 && i < 3 ? i + 1 : 0,
+            on: () => { hitDept(c.branch.id, d.id); push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } }); } }, i)));
+          icons();
+        }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache['lib/departments/' + c.branch.id]; go(); })); icons(); });
+      };
+      go();
+    }
+
+    function vStage(c) {
+      LIB_STAGES.forEach((s, i) => body.append(row({ k: c.cat, num: s.num, title: s.name, sub: c.dept.name, on: () => push({ step: 'items', cat: c.cat, branch: c.branch, dept: c.dept, stage: s }) }, i)));
+    }
+
+    function itemCard(it, i, k) {
+      const href = safeUrl(it.url);
+      const a = el(href ? 'a' : 'div', 'lib-in relative flex items-center gap-3 p-3 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg ' + (href ? 'active:scale-[0.985] transition-all' : 'opacity-60'));
+      a.style.animationDelay = Math.min(i, 10) * 45 + 'ms';
+      a.dataset.t = String(it.title).toLowerCase();
+      if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      const thumb = el('div', 'shrink-0 w-14 h-[72px] rounded-xl overflow-hidden bg-gradient-to-tr p-[2px] ' + k.grad);
+      const fb = () => { thumb.innerHTML = ''; const f = el('div', 'w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center ' + k.tc); f.append(icon(k.icon, 'w-6 h-6')); thumb.append(f); icons(); };
+      const cv = safeUrl(it.cover);
+      if (cv) {
+        const img = document.createElement('img');
+        img.src = cv; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+        img.className = 'w-full h-full object-cover rounded-[10px] bg-slate-900';
+        img.onerror = fb; thumb.append(img);
+      } else {
+        const f = el('div', 'w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center ' + k.tc); f.append(icon(k.icon, 'w-6 h-6')); thumb.append(f);
+      }
+      const t = el('div', 'min-w-0 flex-1');
+      t.append(el('div', 'text-sm font-extrabold text-slate-100 leading-snug lib-clamp2', it.title));
+      if (it.desc) t.append(el('div', 'text-[11px] text-slate-400 mt-1 leading-5 lib-clamp2', it.desc));
+      const go = el('div', 'shrink-0 w-9 h-9 rounded-full bg-slate-800/80 border border-slate-700/50 flex items-center justify-center ' + (href ? k.tc : 'text-slate-500'));
+      go.append(icon(href ? 'external-link' : 'clock', 'w-4 h-4'));
+      a.append(thumb, t, go);
+      return a;
+    }
+
+    function vItems(c) {
+      const p = 'lib/items/' + c.cat.id + '/' + c.dept.id + '/' + c.stage.id;
+      const go = () => {
+        body.innerHTML = ''; body.append(skeleton(5));
+        load(p).then(v => {
+          if (cur() !== c) return;
+          body.innerHTML = '';
+          const list = toList(v).filter(x => x.title);
+          if (!list.length) { body.append(stateBox('inbox', 'لا توجد ملفات في هذه المرحلة بعد.')); icons(); return; }
+          const head = el('div', 'flex items-center justify-between mb-3');
+          head.append(el('span', 'text-xs font-bold text-slate-300', c.cat.name + ' • ' + c.stage.name), el('span', 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700/50 ' + c.cat.tc, list.length + ' ملف'));
+          body.append(head);
+          const wrap = el('div', 'space-y-2.5');
+          if (list.length > 5) {
+            const inp = el('input', 'w-full mb-3 rounded-2xl bg-slate-800/70 border border-slate-700/60 text-slate-100 placeholder-slate-500 px-4 py-2.5 text-base outline-none focus:border-amber-500/60');
+            inp.type = 'search'; inp.placeholder = 'ابحث بالاسم…'; inp.autocomplete = 'off'; inp.setAttribute('enterkeyhint', 'search');
+            inp.oninput = () => { const q = inp.value.trim().toLowerCase(); [...wrap.children].forEach(n => n.classList.toggle('hidden', !!q && !n.dataset.t.includes(q))); };
+            body.append(inp);
+          }
+          list.forEach((it, i) => wrap.append(itemCard(it, i, c.cat)));
+          body.append(wrap);
+          icons();
+        }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache[p]; go(); })); icons(); });
+      };
+      go();
+    }
+
+    function renderCrumbs(c) {
+      crumbs.innerHTML = '';
+      const parts = [c.cat && c.cat.name, c.branch && c.branch.name, c.dept && c.dept.name, c.stage && c.stage.name].filter(Boolean);
+      parts.forEach((p, i) => { if (i) crumbs.append(el('span', 'text-slate-600', '‹')); crumbs.append(el('span', i === parts.length - 1 ? 'text-amber-400 font-bold' : '', p)); });
+    }
+
+    function render() {
+      const c = cur();
+      body.innerHTML = ''; body.scrollTop = 0;
+      bar.classList.toggle('hidden', c.step === 'root');
+      if (c.step !== 'root') {
+        titleEl.textContent = { branch: 'اختر الفرع', dept: 'اختر القسم', stage: 'اختر المرحلة', items: c.cat.name }[c.step];
+        renderCrumbs(c);
+      }
+      ({ root: vRoot, branch: vBranch, dept: vDept, stage: vStage, items: vItems })[c.step](c);
+      icons();
+    }
+
+    render();
+  })();
+  </script>
 
   <script>
     /* ===== الإعلان: أول ظهور بعد 3 ثوانٍ، ثم يتكرر كل 7 ثوانٍ (الهيدر يصعد وينزل الإعلان مكانه) ===== */
@@ -2093,12 +2446,12 @@
       let loadT = 0;
       function showLoad(ms) { show($('chat-loading'), true); clearTimeout(loadT); loadT = setTimeout(hideLoad, ms || 12000); }
       function hideLoad() { clearTimeout(loadT); show($('chat-loading'), false); }
-      let joinT = 0;
+      let joinT = 0, jmode = false, viaRc = false;
       const joinBusy = on => {
         clearTimeout(joinT);
         const btn = $('chat-join-btn'), fm = $('chat-join-form'); if (!btn) return;
         btn.classList.toggle('busy', !!on); fm && fm.classList.toggle('busy', !!on); btn.disabled = !!on;
-        btn.querySelector('.jb-txt').textContent = on ? 'جارٍ إنشاء الحساب…' : 'دخول الدردشة';
+        btn.querySelector('.jb-txt').textContent = on ? (jmode ? 'جارٍ الاسترجاع…' : 'جارٍ إنشاء الحساب…') : (jmode ? 'استرجاع الحساب' : 'دخول الدردشة');
         btn.setAttribute('aria-busy', on ? 'true' : 'false');
         if (on) joinT = setTimeout(() => { joinBusy(false); joining = false; }, 20000);   /* أمان: لا يبقى الزر عالقاً */
       };
@@ -2107,7 +2460,7 @@
         e.classList.toggle('hidden', !on); i.classList.toggle('jn-bad', !!on);
         if (on) { $('jn-nm').textContent = nm || ''; e.classList.remove('jn-pop'); void e.offsetWidth; e.classList.add('jn-pop'); i.focus(); try { i.select(); } catch (x) {} setTimeout(() => { try { e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) {} }, 80); }
       };
-      const showJoin = () => { hideLoad(); pending = null; joinBusy(false); nameTaken(false); $('chat-join-name').value = name; show($('chat-join'), true); paintJoin(); };
+      const showJoin = () => { hideLoad(); if (jmode) setJmode(false); pending = null; joinBusy(false); nameTaken(false); $('chat-join-name').value = name; show($('chat-join'), true); paintJoin(); };
       const hideJoin = () => { show($('chat-join'), false); joinBusy(false); };
 
       /* ----- التمرير والتنقل ----- */
@@ -2604,7 +2957,7 @@
           dl.onclick = () => pfAsk('سيتم حذف جميع رسائل الدردشة لدى الجميع نهائياً ولا يمكن التراجع. هل أنت متأكد؟', 'حذف الكل', async () => { let n = 0; try { n = await delAllChat(); } catch (e) { toast(denied(e) ? 'لا تملك صلاحية الحذف في قواعد Firebase' : 'تعذّر الحذف'); pfMode = 'menu'; pfRender(); return; } pfMode = 'menu'; pfRender(); toast(n ? 'تم حذف ' + n + ' رسالة' : 'لا توجد رسائل لحذفها'); });
           sr.append(dl, ml); L.append(sr);
         }
-        L.append(pfRow(PI.edit, 'تعديل الاسم', name, () => { pfMode = 'name'; pfRender(); }));
+        { const rc = rcLoad(); if (rc && rc.c) L.append(pfRow(PI.edit, 'بطاقة الحساب والمعرف', 'عرض / نسخ / حفظ', () => { closeProfile(); showCard(name, rc.c); })); }
         L.append(pfRow(PI.cam, 'تعديل الصورة', avatar ? 'تغيير صورتك الحالية' : 'إضافة صورة (اختياري)', () => $('pf-file').click()));
         if (avatar) L.append(pfRow(PI.x, 'إزالة الصورة', '', () => { db.ref('avatars/' + myUid).remove().then(() => { setMyAvatar(''); toast('تمت إزالة الصورة'); }).catch(() => toast('تعذّر الحذف')); }));
         L.append(pfRow(PI.txt, bio ? 'تعديل النبذة' : 'إضافة نبذة', bio || 'عرّف الآخرين بنفسك', () => { pfMode = 'bio'; pfRender(); }));
@@ -2759,7 +3112,6 @@
         detachMe();
         if (!u) {
           const was = registered; myUid = ''; authBakClear();
-          if (!fpTried && !loggingOut && CFG_OK) { fpTried = true; fpSignIn().then(ok => { if (!ok) resetChat(); }); return; }   /* لا هوية محفوظة: نحاول الدخول ببصمة الجهاز قبل عرض شاشة التسجيل */
           resetChat(); if (was) toast('تم تسجيل الخروج وحذف حسابك'); return; }
         myUid = u.uid; meRef = db.ref('profiles/' + myUid);
         meRef.on('value', async sn => {
@@ -2777,9 +3129,8 @@
             if ($('chat-join').classList.contains('hidden')) showJoin();
             return;
           }
-          if (viaFp && v.role) { viaFp = false; toast('حسابات الإشراف لا تدخل ببصمة الجهاز'); auth.signOut().catch(() => {}); return; }   /* حماية: لا نسمح بدخول المشرفين بالبصمة */
+          if (viaRc) { viaRc = false; if (v.role) { toast('حسابات الإشراف لا تُسترجع بالمعرف'); auth.signOut().catch(() => {}); return; } }   /* حماية: لا نسمح باسترجاع المشرفين بالمعرف */
           const first = !registered; registered = true;
-          if (first && !hasFp()) linkFp();
           name = v.name; bio = v.bio || ''; myRole = ROLES[v.role] ? v.role : ''; myKey = v.nameLower || nkey(v.name);
           if (first) { try { avatar = (await db.ref('avatars/' + myUid).once('value')).val() || avatar || ''; } catch (e) {} }
           P[myUid] = { name, bio, role: myRole, avatar, t: Infinity };
@@ -2813,17 +3164,57 @@
         const now = String(Date.now()), user = { uid: b.u, displayName: null, photoURL: null, email: null, emailVerified: false, phoneNumber: null, isAnonymous: true, tenantId: null, providerData: [], apiKey: CHAT_FB.apiKey, appName: 'chat', authDomain: CHAT_FB.authDomain, stsTokenManager: { refreshToken: b.r, accessToken: '', expirationTime: 0 }, redirectEventId: null, lastLoginAt: b.l || now, createdAt: b.c || now, multiFactor: { enrolledFactors: [] } };
         try { localStorage.setItem(AUTH_KEY, JSON.stringify(user)); } catch (e) {}
       }
-      /* ===== ربط الحساب ببصمة الجهاز (للتطبيقات المغلّفة التي تمسح التخزين عند الإغلاق) ===== */
-      let viaFp = false, fpTried = false;
-      const hasFp = () => !!(auth && auth.currentUser && auth.currentUser.providerData.some(x => x.providerId === 'password'));
-      async function fpCred() { const fp = await fpHash(); return { em: 'd_' + (await sha('mnq-fp-em|' + fp)).slice(0, 30) + '@mnq.chat', pw: (await sha('mnq-fp-pw|' + fp)).slice(0, 40) }; }
-      async function fpSignIn() {
-        viaFp = true;
-        try { const c = await fpCred(); await auth.signInWithEmailAndPassword(c.em, c.pw); return true; } catch (e) { viaFp = false; if (e && e.code === 'auth/operation-not-allowed') console.warn('فعّل Email/Password في Firebase Authentication لتفعيل الدخول بالبصمة'); return false; }
+      /* ===== معرّف الاسترجاع (اسم + رمز قصير) بدل بصمة الجهاز ===== */
+      const RC_KEY = 'mnq_rc';
+      const normCode = t => String(t || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g, '');
+      function genCode() {
+        const a = new Uint32Array(1); crypto.getRandomValues(a);
+        const n = String(100000 + (a[0] % 900000)), sy = '#@$%&*!'; const b = new Uint32Array(1); crypto.getRandomValues(b);
+        return n + sy[b[0] % sy.length];
       }
-      async function linkFp() {
-        try { if (!auth.currentUser || hasFp()) return; const c = await fpCred(); await auth.currentUser.linkWithCredential(firebase.auth.EmailAuthProvider.credential(c.em, c.pw)); } catch (e) { console.warn('fp link:', e && e.code); }
+      async function rcCred(key, digits) { return { em: (await sha('mnq-rc|' + key)).slice(0, 30) + '@mnq.chat', pw: (await sha('mnq-rcp|' + digits + '|' + key)).slice(0, 40) }; }
+      const rcSave = (n, c) => { try { localStorage.setItem(RC_KEY, JSON.stringify({ n, c })); } catch (e) {} };
+      const rcLoad = () => { try { return JSON.parse(localStorage.getItem(RC_KEY) || 'null'); } catch (e) { return null; } };
+      let cardData = null;
+      function cardText() { return 'منصة منقذ المهني\nالاسم: ' + cardData.n + '\nالمعرف: ' + cardData.c + '\nللاسترجاع: افتح الدردشة ← «لديّ حساب سابق» ← أدخل الاسم والمعرف'; }
+      function showCard(n, c) {
+        cardData = { n, c }; $('cc-name').textContent = n; $('cc-code').textContent = c;
+        const h = $('cc-av'); h.replaceChildren(); try { h.append(avatarEl(n, avatar, 80)); } catch (e) {}
+        show($('chat-card'), true);
       }
+      async function cardBlob() {
+        try { await document.fonts.load('800 40px Cairo'); } catch (e) {}
+        const W = 900, H = 560, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+        const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#16202b'); g.addColorStop(1, '#0b0f14'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        x.strokeStyle = 'rgba(255,255,255,.18)'; x.lineWidth = 3; x.strokeRect(14, 14, W - 28, H - 28);
+        x.direction = 'rtl'; x.textAlign = 'center'; x.fillStyle = '#9aa4af'; x.font = '600 30px Cairo, sans-serif'; x.fillText('منصة منقذ المهني · بطاقة الحساب', W / 2, 90);
+        x.fillStyle = '#ffffff'; x.font = '800 64px Cairo, sans-serif'; x.fillText(cardData.n, W / 2, 230, W - 80);
+        x.fillStyle = '#9aa4af'; x.font = '600 30px Cairo, sans-serif'; x.fillText('المعرف', W / 2, 330);
+        x.direction = 'ltr'; x.fillStyle = '#ffffff'; x.font = '800 96px Cairo, sans-serif'; x.fillText(cardData.c, W / 2, 440);
+        x.direction = 'rtl'; x.fillStyle = '#7d8793'; x.font = '600 24px Cairo, sans-serif'; x.fillText('للاسترجاع: «لديّ حساب سابق» ← الاسم + المعرف', W / 2, 510);
+        return new Promise(r => c.toBlob(r, 'image/png'));
+      }
+      async function copyCard() {
+        const t = cardText();
+        try { await navigator.clipboard.writeText(t); toast('تم نسخ البيانات'); return; } catch (e) {}
+        try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('تم نسخ البيانات'); } catch (e) { toast('تعذّر النسخ'); }
+      }
+      async function saveCard() {
+        let blob = null; try { blob = await cardBlob(); } catch (e) {}
+        const text = cardText();
+        try {
+          if (blob && navigator.canShare) { const f = new File([blob], 'mnq-account.png', { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text }); return; } }
+          if (navigator.share) { await navigator.share({ text }); return; }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+        if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mnq-account.png'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('تم حفظ الصورة'); } else copyCard();
+      }
+      $('cc-copy').onclick = copyCard; $('cc-save').onclick = saveCard; $('cc-close').onclick = () => show($('chat-card'), false);
+      function setJmode(on) {
+        jmode = !!on; show($('chat-join-code'), jmode); nameTaken(false);
+        $('chat-join-mode').textContent = jmode ? 'حساب جديد؟ التسجيل بالاسم فقط' : 'لديّ حساب سابق؟ استرجاعه بالمعرف';
+        joinBusy(false);
+      }
+      $('chat-join-mode').onclick = () => setJmode(!jmode);
       function boot() {
         if (booted) return; booted = true;
         CH = firebase.apps.find(a => a.name === 'chat') || firebase.initializeApp(CHAT_FB, 'chat');
@@ -3026,6 +3417,24 @@
         e.preventDefault(); if (joining) return;
         if (!CFG_OK || !auth) { toast('لم تُضبط قاعدة الدردشة بعد'); return; }
         const v = cleanName($('chat-join-name').value); if (v.length < 2) { toast('الاسم قصير جداً'); return; }
+        if (jmode) {
+          const digits = normCode($('chat-join-code').value); if (digits.length < 5) { toast('اكتب المعرف الصحيح'); return; }
+          joining = true; joinBusy(true);
+          try {
+            const key = nkey(v), cr = await rcCred(key, digits);
+            viaRc = true; await auth.signInWithEmailAndPassword(cr.em, cr.pw);
+            const uid = auth.currentUser.uid, kk = await myKeys(uid);
+            const bn = await Promise.all([uid, kk.dev, kk.combo].map(k => db.ref('bans/' + k).once('value')));
+            if (bn.some(x => x.exists())) { viaRc = false; toast('هذا الجهاز أو الحساب مكتوم من الدردشة نهائياً'); await auth.signOut().catch(() => {}); joining = false; joinBusy(false); return; }
+            rcSave(v, $('chat-join-code').value.trim());
+            joining = false; if (auth.currentUser) onAuth(auth.currentUser);
+          } catch (x) {
+            viaRc = false; console.warn('recover:', x); const cd = x && x.code;
+            toast(cd === 'auth/operation-not-allowed' ? 'فعّل Email/Password في Firebase Authentication' : cd === 'auth/too-many-requests' ? 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة' : (cd === 'auth/network-request-failed' ? 'تحقق من الاتصال' : 'الاسم أو المعرف غير صحيح'));
+            joinBusy(false);
+          }
+          joining = false; return;
+        }
         joining = true; nameTaken(false); joinBusy(true);
         const av = pending !== null ? pending : avatar;
         try {
@@ -3039,9 +3448,11 @@
           if (av) up['avatars/' + uid] = av;
           avatar = av || '';
           await db.ref().update(up);
-          viaFp = false; await linkFp();
+          const code = genCode(); let linked = false;
+          try { const cr = await rcCred(key, normCode(code)); await auth.currentUser.linkWithCredential(firebase.auth.EmailAuthProvider.credential(cr.em, cr.pw)); linked = true; } catch (le) { console.warn('rc link:', le && le.code); }
           joining = false;                       /* الخادم قبل الاسم: الآن فقط ندخل الدردشة */
           if (auth.currentUser) onAuth(auth.currentUser);
+          if (linked) { rcSave(v, code); setTimeout(() => showCard(v, code), 400); } else toast('تم الدخول، لكن تعذّر إنشاء معرّف الاسترجاع (فعّل Email/Password في Firebase)');
         } catch (x) {
           console.warn('join:', x);
           if (denied(x)) nameTaken(true, v); else toast((x && x.code === 'auth/operation-not-allowed') ? 'فعّل الدخول المجهول في Firebase Authentication' : 'تعذّر الدخول، تحقق من الاتصال');
