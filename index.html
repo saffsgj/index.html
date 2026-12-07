@@ -571,7 +571,14 @@
   <style>
     /* ===== صفحة المكتبة ===== */
     @keyframes libIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-    .lib-in { animation: libIn .35s ease both; }
+    .lib-in { animation: none !important; }   /* بدون حركة ظهور عند التنقل بين الأقسام */
+    #page-library a, #page-library button { transition: none !important; }
+    #page-library [class*="active:scale"]:active { transform: none !important; }
+    /* الرئيسية: بدون حركات تفاعل (ضغط / تمرير / ظهور) */
+    #page-home, #page-home * { transition: none !important; }
+    #page-home [class*="active:scale"]:active, #page-home [class*="group-hover:"] { transform: none !important; }
+    #page-home svg.lucide, #page-library svg.lucide, #page-sections svg.lucide { animation: none !important; }   /* لا حركة ظهور للأيقونات */
+    #page-home .counter-loaded, #page-home .smart-img.is-loaded, #page-home .smart-icon, #page-home .animate-bounce, #page-home .animate-pulse:not(.shimmer) { animation: none !important; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { scrollbar-width: none; }
     .lib-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
