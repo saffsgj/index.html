@@ -922,6 +922,7 @@
             <h2 class="text-lg font-extrabold">مرحباً بك في الدردشة</h2>
             <p class="text-xs c-muted leading-6">اكتب اسمك فقط للدخول. إضافة الصورة اختيارية ويمكنك تغييرها لاحقاً من ملفك الشخصي.</p>
             <input id="chat-join-name" type="text" maxlength="20" minlength="2" required autocomplete="off" placeholder="اكتب اسمك" class="rounded-2xl c-input outline-none px-4 py-3 text-base text-center placeholder-slate-500" />
+            <div id="chat-join-dbg" dir="ltr" class="text-[10px] c-muted text-center opacity-70"></div>
             <div id="chat-join-err" class="jn-err hidden" role="alert">
               <div class="jn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.6v.1"/></svg></div>
               <div class="jn-body">
@@ -2802,9 +2803,13 @@
         try { localStorage.removeItem(BAK); } catch (e) {}
         try { document.cookie = 'mnq_ab=; max-age=0; path=/'; } catch (e) {}
       }
+      const dbg = { ls: '?', ck: '?', bak: '-', auth: '?' };
       function authBakRestore() {
-        try { if (localStorage.getItem(AUTH_KEY)) return; } catch (e) {}
-        const b = authBakRead(); if (!b || !b.u || !b.r) return;
+        try { localStorage.setItem('mnq_t', '1'); dbg.ls = localStorage.getItem('mnq_t') === '1' ? 'ok' : 'x'; } catch (e) { dbg.ls = 'x'; }
+        try { document.cookie = 'mnq_t=1; path=/; SameSite=Lax'; dbg.ck = /(?:^|; )mnq_t=1/.test(document.cookie) ? 'ok' : 'x'; } catch (e) { dbg.ck = 'x'; }
+        try { if (localStorage.getItem(AUTH_KEY)) { dbg.auth = 'ls'; return; } dbg.auth = 'no-ls'; } catch (e) {}
+        const b = authBakRead(); if (!b || !b.u || !b.r) { dbg.bak = 'none'; return; }
+        dbg.bak = 'found';
         const now = String(Date.now()), user = { uid: b.u, displayName: null, photoURL: null, email: null, emailVerified: false, phoneNumber: null, isAnonymous: true, tenantId: null, providerData: [], apiKey: CHAT_FB.apiKey, appName: 'chat', authDomain: CHAT_FB.authDomain, stsTokenManager: { refreshToken: b.r, accessToken: '', expirationTime: 0 }, redirectEventId: null, lastLoginAt: b.l || now, createdAt: b.c || now, multiFactor: { enrolledFactors: [] } };
         try { localStorage.setItem(AUTH_KEY, JSON.stringify(user)); } catch (e) {}
       }
@@ -2822,7 +2827,7 @@
           if (sn.val() === true) { $('chat-banner').classList.add('hidden'); goPresent(); }
           else bnT = setTimeout(() => { if (active && !document.hidden) $('chat-banner').classList.remove('hidden'); }, 4000);
         });
-        auth.onAuthStateChanged(onAuth);
+        auth.onAuthStateChanged(u => { try { dbg.user = u ? 'yes' : 'no'; $('chat-join-dbg').textContent = 'storage ls:' + dbg.ls + ' ck:' + dbg.ck + ' | backup:' + dbg.bak + ' | user:' + dbg.user; } catch (e) {} onAuth(u); });
       }
       /* ===== بصمة الجهاز + الكتم الدائم ===== */
       const sha = async x => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)); return [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (const c of x) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return (h.toString(16) + '0'.repeat(64)).slice(0, 64); } };
