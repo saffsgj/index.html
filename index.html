@@ -1094,8 +1094,8 @@
       
       <!-- زر المكتبة المعدل مع الحركة التلقائية -->
       <button id="tab-library" onclick="switchTab('library')" class="nav-tab flex-1 flex flex-col items-center gap-1 transition-all duration-200 relative py-1 px-3 rounded-xl text-slate-400 hover:text-slate-200 overflow-hidden">
-        <i data-lucide="book-open" class="w-6 h-6 z-10 relative transition-all duration-300"></i>
-        <span id="dynamic-library-text" class="text-[10px] transition-all duration-300 ease-in-out transform translate-y-0 opacity-100 min-w-[45px] text-center font-semibold block">المكتبة</span>
+        <span id="lib-nav-ico" class="z-10 relative flex items-center justify-center transition-all duration-300"><i data-lucide="book-open" class="w-6 h-6"></i></span>
+        <span id="dynamic-library-text" class="text-[10px] transition-all duration-300 ease-in-out transform translate-y-0 opacity-100 min-w-[45px] text-center font-semibold block">الكتب</span>
         <span class="tab-indicator hidden absolute -bottom-1 w-5 h-0.5 bg-amber-400 rounded-full shadow-lg shadow-amber-400"></span>
       </button>
 
@@ -1815,6 +1815,8 @@
          }
       }
 
+      { const mh = document.getElementById('main-header'); if (mh) { if (tabKey === 'library') mh.classList.add('hidden'); else if (!isAppFullscreen) mh.classList.remove('hidden'); } }   /* الشريط العلوي يختفي داخل المكتبة */
+
       document.querySelectorAll('.nav-tab').forEach(tab => {
         tab.className = 'nav-tab flex-1 flex flex-col items-center gap-1 transition-all duration-200 relative py-1 px-3 rounded-xl text-slate-400 hover:text-slate-200 overflow-hidden';
         const indicator = tab.querySelector('.tab-indicator');
@@ -2010,12 +2012,27 @@
       }, 3500); // يتم تغيير النص كل 3.5 ثانية
     }
 
-    // تفعيل حركة النص لزر المكتبة (في الشريط السفلي)
-    createTextAnimator(
-      document.getElementById('dynamic-library-text'), 
-      ['المكتبة', 'الأسئلة', 'الوزاريات', 'الكتب', 'الملازم'], 
-      document.querySelector('#tab-library i')
-    );
+    // زر المكتبة في الشريط السفلي: الأيقونة والاسم يتغيران تلقائياً (الكتب ← الملازم ← المرشحات ← الأسئلة)
+    (function () {
+      const lbl = document.getElementById('dynamic-library-text'), ico = document.getElementById('lib-nav-ico'); if (!lbl || !ico) return;
+      const seq = [{ t: 'الكتب', i: 'book-open' }, { t: 'الملازم', i: 'files' }, { t: 'المرشحات', i: 'list-checks' }, { t: 'الأسئلة', i: 'scroll-text' }];
+      let n = 0;
+      setInterval(() => {
+        lbl.style.opacity = '0'; lbl.style.transform = 'translateY(-8px) scale(.95)';
+        ico.style.opacity = '0'; ico.style.transform = 'translateY(-6px) scale(.7) rotate(-12deg)';
+        setTimeout(() => {
+          n = (n + 1) % seq.length; const w = seq[n];
+          lbl.textContent = w.t; ico.innerHTML = '<i data-lucide="' + w.i + '" class="w-6 h-6"></i>'; try { lucide.createIcons(); } catch (e) {}
+          lbl.style.transition = ico.style.transition = 'none';
+          lbl.style.transform = 'translateY(8px) scale(.95)'; ico.style.transform = 'translateY(8px) scale(.7) rotate(12deg)';
+          setTimeout(() => {
+            lbl.style.transition = ico.style.transition = 'all .3s ease-in-out';
+            lbl.style.opacity = ico.style.opacity = '1';
+            lbl.style.transform = 'translateY(0) scale(1)'; ico.style.transform = 'translateY(0) scale(1) rotate(0)';
+          }, 50);
+        }, 300);
+      }, 3000);
+    })();
 
   </script>
 
@@ -2246,28 +2263,56 @@
       LIB_STAGES.forEach((s, i) => body.append(row({ k: c.cat, num: s.num, title: s.name, sub: c.dept.name, on: () => push({ step: 'items', cat: c.cat, branch: c.branch, dept: c.dept, stage: s }) }, i)));
     }
 
-    function itemCard(it, i, k) {
-      const href = safeUrl(it.url);
-      const a = el(href ? 'a' : 'div', 'lib-in relative flex items-center gap-3 p-3 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg ' + (href ? 'active:scale-[0.985] transition-all' : 'opacity-60'));
+    /* ---------- عدّاد تحميل الملفات: lib/itemStats/{cat}/{dept}/{stage}/{itemId} = رقم ---------- */
+    const ipending = {};
+    function hitItem(c, id) {
+      const db = getDb(); if (!db || !id) return;
+      const key = c.cat.id + '/' + c.dept.id + '/' + c.stage.id + '/' + id;
+      if (ipending[key]) return;
+      const job = db.ref('lib/itemStats/' + key).transaction(v => (typeof v === 'number' && v >= 0 ? v : 0) + 1)
+        .catch(e => console.warn('lib itemStats:', e && e.code));
+      ipending[key] = job;
+      const done = () => { delete ipending[key]; };
+      job.then(done, done);
+    }
+    function loadItemStats(c) {
+      const db = getDb(); if (!db) return Promise.resolve({});
+      const waits = Object.keys(ipending).map(k => Promise.race([ipending[k], new Promise(r => setTimeout(r, 3000))]));
+      return Promise.all(waits).then(() => new Promise(res => {
+        const t = setTimeout(() => res({}), 8000);
+        db.ref('lib/itemStats/' + c.cat.id + '/' + c.dept.id + '/' + c.stage.id).once('value').then(s => { clearTimeout(t); res(s.val() || {}); }).catch(() => { clearTimeout(t); res({}); });
+      }));
+    }
+
+    function itemCard(it, i, k, st, c) {
+      const href = safeUrl(it.url), views = (st && st.views) || 0, rank = (st && st.rank) || 0;
+      const a = el(href ? 'a' : 'div', 'lib-in relative flex items-center gap-3 py-2.5 pl-3 pr-4 rounded-2xl bg-slate-900 border shadow-lg overflow-hidden ' + (rank === 1 ? 'border-amber-500/40' : 'border-slate-800') + (href ? ' active:scale-[0.985] transition-all' : ' opacity-60'));
       a.style.animationDelay = Math.min(i, 10) * 45 + 'ms';
       a.dataset.t = String(it.title).toLowerCase();
-      if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      const thumb = el('div', 'shrink-0 w-14 h-[72px] rounded-xl overflow-hidden bg-gradient-to-tr p-[2px] ' + k.grad);
-      const fb = () => { thumb.innerHTML = ''; const f = el('div', 'w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center ' + k.tc); f.append(icon(k.icon, 'w-6 h-6')); thumb.append(f); icons(); };
+      if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', () => hitItem(c, it.id)); }
+      a.append(el('div', 'absolute inset-y-2 right-0 w-[3px] rounded-l-full bg-gradient-to-b opacity-80 ' + k.grad));
+      const thumb = el('div', 'shrink-0 w-11 h-14 rounded-lg overflow-hidden bg-gradient-to-tr p-[1.5px] shadow-md ' + k.grad + ' ' + (k.shadow || ''));
+      const fb = () => { thumb.innerHTML = ''; const f = el('div', 'w-full h-full rounded-[7px] bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center ' + k.tc); f.append(icon(k.icon, 'w-5 h-5')); thumb.append(f); icons(); };
       const cv = safeUrl(it.cover);
       if (cv) {
         const img = document.createElement('img');
         img.src = cv; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
-        img.className = 'w-full h-full object-cover rounded-[10px] bg-slate-900';
+        img.className = 'w-full h-full object-cover rounded-[7px] bg-slate-900';
         img.onerror = fb; thumb.append(img);
-      } else {
-        const f = el('div', 'w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center ' + k.tc); f.append(icon(k.icon, 'w-6 h-6')); thumb.append(f);
-      }
+      } else fb();
       const t = el('div', 'min-w-0 flex-1');
-      t.append(el('div', 'text-sm font-extrabold text-slate-100 leading-snug lib-clamp2', it.title));
-      if (it.desc) t.append(el('div', 'text-[11px] text-slate-400 mt-1 leading-5 lib-clamp2', it.desc));
-      const go = el('div', 'shrink-0 w-9 h-9 rounded-full bg-slate-800/80 border border-slate-700/50 flex items-center justify-center ' + (href ? k.tc : 'text-slate-500'));
-      go.append(icon(href ? 'external-link' : 'clock', 'w-4 h-4'));
+      t.append(el('div', 'text-[13.5px] font-extrabold text-slate-100 leading-snug lib-clamp2', it.title));
+      if (it.desc) t.append(el('div', 'text-[11px] text-slate-400 mt-0.5 leading-5 lib-clamp2', it.desc));
+      if (views > 0) {
+        const meta = el('div', 'flex items-center gap-1.5 mt-1.5 flex-wrap');
+        const medal = rank === 1 ? 'bg-amber-500/15 border-amber-500/50 text-amber-300' : rank === 2 ? 'bg-slate-300/10 border-slate-300/40 text-slate-200' : rank === 3 ? 'bg-orange-500/15 border-orange-500/40 text-orange-300' : 'bg-slate-800/80 border-slate-700/50 text-slate-300';
+        const chip = el('span', 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-bold ' + medal);
+        chip.title = 'عدد مرات التحميل';
+        chip.append(icon(rank === 1 ? 'flame' : 'download', 'w-3 h-3'), el('span', '', rank === 1 ? 'الأكثر تحميلاً · ' + views.toLocaleString('ar-EG') : views.toLocaleString('ar-EG')));
+        meta.append(chip); t.append(meta);
+      }
+      const go = el('div', 'shrink-0 w-8 h-8 rounded-full bg-slate-800/80 border border-slate-700/50 flex items-center justify-center ' + (href ? k.tc : 'text-slate-500'));
+      go.append(icon(href ? 'download' : 'clock', 'w-4 h-4'));
       a.append(thumb, t, go);
       return a;
     }
@@ -2276,10 +2321,12 @@
       const p = 'lib/items/' + c.cat.id + '/' + c.dept.id + '/' + c.stage.id;
       const go = () => {
         body.innerHTML = ''; body.append(skeleton(5));
-        load(p).then(v => {
+        Promise.all([load(p), loadItemStats(c)]).then(([v, st]) => {
           if (cur() !== c) return;
           body.innerHTML = '';
           const list = toList(v).filter(x => x.title);
+          list.forEach(x => { x.views = Math.max(0, +(st && st[x.id]) || 0); });
+          list.sort((a, b) => b.views - a.views);      /* الأكثر تحميلاً أولاً (والتساوي يبقى بترتيب ord) */
           if (!list.length) { body.append(stateBox('inbox', 'لا توجد ملفات في هذه المرحلة بعد.')); icons(); return; }
           const head = el('div', 'flex items-center justify-between mb-3');
           head.append(el('span', 'text-xs font-bold text-slate-300', c.cat.name + ' • ' + c.stage.name), el('span', 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700/50 ' + c.cat.tc, list.length + ' ملف'));
@@ -2291,7 +2338,8 @@
             inp.oninput = () => { const q = inp.value.trim().toLowerCase(); [...wrap.children].forEach(n => n.classList.toggle('hidden', !!q && !n.dataset.t.includes(q))); };
             body.append(inp);
           }
-          list.forEach((it, i) => wrap.append(itemCard(it, i, c.cat)));
+          if (list.length > 1 && list[0].views > 0) body.append(el('p', 'text-[11px] text-slate-400 mb-3 font-semibold', 'الملفات مرتبة حسب الأكثر تحميلاً'));
+          list.forEach((it, i) => wrap.append(itemCard(it, i, c.cat, { views: it.views, rank: it.views > 0 && i < 3 ? i + 1 : 0 }, c)));
           body.append(wrap);
           icons();
         }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache[p]; go(); })); icons(); });
