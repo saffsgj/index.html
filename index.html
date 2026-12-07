@@ -922,7 +922,6 @@
             <h2 class="text-lg font-extrabold">مرحباً بك في الدردشة</h2>
             <p class="text-xs c-muted leading-6">اكتب اسمك فقط للدخول. إضافة الصورة اختيارية ويمكنك تغييرها لاحقاً من ملفك الشخصي.</p>
             <input id="chat-join-name" type="text" maxlength="20" minlength="2" required autocomplete="off" placeholder="اكتب اسمك" class="rounded-2xl c-input outline-none px-4 py-3 text-base text-center placeholder-slate-500" />
-            <div id="chat-join-dbg" dir="ltr" class="text-[10px] c-muted text-center opacity-70"></div>
             <div id="chat-join-err" class="jn-err hidden" role="alert">
               <div class="jn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.6v.1"/></svg></div>
               <div class="jn-body">
@@ -2758,7 +2757,10 @@
       function detachMe() { if (meRef) { meRef.off(); meRef = null; } }
       function onAuth(u) {
         detachMe();
-        if (!u) { const was = registered; myUid = ''; authBakClear(); resetChat(); if (was) toast('تم تسجيل الخروج وحذف حسابك'); return; }
+        if (!u) {
+          const was = registered; myUid = ''; authBakClear();
+          if (!fpTried && !loggingOut && CFG_OK) { fpTried = true; fpSignIn().then(ok => { if (!ok) resetChat(); }); return; }   /* لا هوية محفوظة: نحاول الدخول ببصمة الجهاز قبل عرض شاشة التسجيل */
+          resetChat(); if (was) toast('تم تسجيل الخروج وحذف حسابك'); return; }
         myUid = u.uid; meRef = db.ref('profiles/' + myUid);
         meRef.on('value', async sn => {
           const v = sn.val();
@@ -2775,7 +2777,9 @@
             if ($('chat-join').classList.contains('hidden')) showJoin();
             return;
           }
+          if (viaFp && v.role) { viaFp = false; toast('حسابات الإشراف لا تدخل ببصمة الجهاز'); auth.signOut().catch(() => {}); return; }   /* حماية: لا نسمح بدخول المشرفين بالبصمة */
           const first = !registered; registered = true;
+          if (first && !hasFp()) linkFp();
           name = v.name; bio = v.bio || ''; myRole = ROLES[v.role] ? v.role : ''; myKey = v.nameLower || nkey(v.name);
           if (first) { try { avatar = (await db.ref('avatars/' + myUid).once('value')).val() || avatar || ''; } catch (e) {} }
           P[myUid] = { name, bio, role: myRole, avatar, t: Infinity };
@@ -2803,15 +2807,22 @@
         try { localStorage.removeItem(BAK); } catch (e) {}
         try { document.cookie = 'mnq_ab=; max-age=0; path=/'; } catch (e) {}
       }
-      const dbg = { ls: '?', ck: '?', bak: '-', auth: '?' };
       function authBakRestore() {
-        try { localStorage.setItem('mnq_t', '1'); dbg.ls = localStorage.getItem('mnq_t') === '1' ? 'ok' : 'x'; } catch (e) { dbg.ls = 'x'; }
-        try { document.cookie = 'mnq_t=1; path=/; SameSite=Lax'; dbg.ck = /(?:^|; )mnq_t=1/.test(document.cookie) ? 'ok' : 'x'; } catch (e) { dbg.ck = 'x'; }
-        try { if (localStorage.getItem(AUTH_KEY)) { dbg.auth = 'ls'; return; } dbg.auth = 'no-ls'; } catch (e) {}
-        const b = authBakRead(); if (!b || !b.u || !b.r) { dbg.bak = 'none'; return; }
-        dbg.bak = 'found';
+        try { if (localStorage.getItem(AUTH_KEY)) return; } catch (e) {}
+        const b = authBakRead(); if (!b || !b.u || !b.r) return;
         const now = String(Date.now()), user = { uid: b.u, displayName: null, photoURL: null, email: null, emailVerified: false, phoneNumber: null, isAnonymous: true, tenantId: null, providerData: [], apiKey: CHAT_FB.apiKey, appName: 'chat', authDomain: CHAT_FB.authDomain, stsTokenManager: { refreshToken: b.r, accessToken: '', expirationTime: 0 }, redirectEventId: null, lastLoginAt: b.l || now, createdAt: b.c || now, multiFactor: { enrolledFactors: [] } };
         try { localStorage.setItem(AUTH_KEY, JSON.stringify(user)); } catch (e) {}
+      }
+      /* ===== ربط الحساب ببصمة الجهاز (للتطبيقات المغلّفة التي تمسح التخزين عند الإغلاق) ===== */
+      let viaFp = false, fpTried = false;
+      const hasFp = () => !!(auth && auth.currentUser && auth.currentUser.providerData.some(x => x.providerId === 'password'));
+      async function fpCred() { const fp = await fpHash(); return { em: 'd_' + (await sha('mnq-fp-em|' + fp)).slice(0, 30) + '@mnq.chat', pw: (await sha('mnq-fp-pw|' + fp)).slice(0, 40) }; }
+      async function fpSignIn() {
+        viaFp = true;
+        try { const c = await fpCred(); await auth.signInWithEmailAndPassword(c.em, c.pw); return true; } catch (e) { viaFp = false; if (e && e.code === 'auth/operation-not-allowed') console.warn('فعّل Email/Password في Firebase Authentication لتفعيل الدخول بالبصمة'); return false; }
+      }
+      async function linkFp() {
+        try { if (!auth.currentUser || hasFp()) return; const c = await fpCred(); await auth.currentUser.linkWithCredential(firebase.auth.EmailAuthProvider.credential(c.em, c.pw)); } catch (e) { console.warn('fp link:', e && e.code); }
       }
       function boot() {
         if (booted) return; booted = true;
@@ -2827,7 +2838,7 @@
           if (sn.val() === true) { $('chat-banner').classList.add('hidden'); goPresent(); }
           else bnT = setTimeout(() => { if (active && !document.hidden) $('chat-banner').classList.remove('hidden'); }, 4000);
         });
-        auth.onAuthStateChanged(u => { try { dbg.user = u ? 'yes' : 'no'; $('chat-join-dbg').textContent = 'storage ls:' + dbg.ls + ' ck:' + dbg.ck + ' | backup:' + dbg.bak + ' | user:' + dbg.user; } catch (e) {} onAuth(u); });
+        auth.onAuthStateChanged(onAuth);
       }
       /* ===== بصمة الجهاز + الكتم الدائم ===== */
       const sha = async x => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)); return [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (const c of x) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return (h.toString(16) + '0'.repeat(64)).slice(0, 64); } };
@@ -3028,6 +3039,7 @@
           if (av) up['avatars/' + uid] = av;
           avatar = av || '';
           await db.ref().update(up);
+          viaFp = false; await linkFp();
           joining = false;                       /* الخادم قبل الاسم: الآن فقط ندخل الدردشة */
           if (auth.currentUser) onAuth(auth.currentUser);
         } catch (x) {
