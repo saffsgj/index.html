@@ -574,6 +574,13 @@
     .lib-in { animation: none !important; }   /* بدون حركة ظهور عند التنقل بين الأقسام */
     #page-library a, #page-library button { transition: none !important; }
     #page-library [class*="active:scale"]:active { transform: none !important; }
+    /* أيقونة المكتبة المتغيرة: تظهر واحدة من أربع بتبديل فوري */
+    #lib-nav-ico { display: grid; }
+    #lib-nav-ico > * { grid-area: 1 / 1; opacity: 0; }
+    #lib-nav-ico[data-i="0"] > :nth-child(1), #lib-nav-ico[data-i="1"] > :nth-child(2), #lib-nav-ico[data-i="2"] > :nth-child(3), #lib-nav-ico[data-i="3"] > :nth-child(4) { opacity: 1; }
+    /* لا حركة لأيقونات الشريطين العلوي والسفلي ولا أي أيقونة عند إعادة رسمها */
+    svg.lucide { animation: none !important; }
+    #bottom-nav, #bottom-nav *, #main-header, #main-header *, #dynamic-library-text, #lib-nav-ico { transition: none !important; }
     /* الرئيسية: بدون حركات تفاعل (ضغط / تمرير / ظهور) */
     #page-home, #page-home * { transition: none !important; }
     #page-home [class*="active:scale"]:active, #page-home [class*="group-hover:"] { transform: none !important; }
@@ -2019,26 +2026,14 @@
       }, 3500); // يتم تغيير النص كل 3.5 ثانية
     }
 
-    // زر المكتبة في الشريط السفلي: الأيقونة والاسم يتغيران تلقائياً (الكتب ← الملازم ← المرشحات ← الأسئلة)
+    // زر المكتبة في الشريط السفلي: الأيقونة والاسم يتغيران تلقائياً (الكتب ← الملازم ← المرشحات ← الأسئلة) بدون أي حركة ولا إعادة رسم لباقي الأيقونات
     (function () {
       const lbl = document.getElementById('dynamic-library-text'), ico = document.getElementById('lib-nav-ico'); if (!lbl || !ico) return;
       const seq = [{ t: 'الكتب', i: 'book-open' }, { t: 'الملازم', i: 'files' }, { t: 'المرشحات', i: 'list-checks' }, { t: 'الأسئلة', i: 'scroll-text' }];
+      ico.innerHTML = seq.map(w => '<i data-lucide="' + w.i + '" class="w-6 h-6"></i>').join('');   /* الأيقونات الأربع تُرسم مرة واحدة فقط */
+      ico.dataset.i = '0'; lbl.textContent = seq[0].t; try { lucide.createIcons(); } catch (e) {}
       let n = 0;
-      setInterval(() => {
-        lbl.style.opacity = '0'; lbl.style.transform = 'translateY(-8px) scale(.95)';
-        ico.style.opacity = '0'; ico.style.transform = 'translateY(-6px) scale(.7) rotate(-12deg)';
-        setTimeout(() => {
-          n = (n + 1) % seq.length; const w = seq[n];
-          lbl.textContent = w.t; ico.innerHTML = '<i data-lucide="' + w.i + '" class="w-6 h-6"></i>'; try { lucide.createIcons(); } catch (e) {}
-          lbl.style.transition = ico.style.transition = 'none';
-          lbl.style.transform = 'translateY(8px) scale(.95)'; ico.style.transform = 'translateY(8px) scale(.7) rotate(12deg)';
-          setTimeout(() => {
-            lbl.style.transition = ico.style.transition = 'all .3s ease-in-out';
-            lbl.style.opacity = ico.style.opacity = '1';
-            lbl.style.transform = 'translateY(0) scale(1)'; ico.style.transform = 'translateY(0) scale(1) rotate(0)';
-          }, 50);
-        }, 300);
-      }, 3000);
+      setInterval(() => { n = (n + 1) % seq.length; ico.dataset.i = String(n); lbl.textContent = seq[n].t; }, 3000);   /* تبديل فوري: بلا createIcons ولا حركة */
     })();
 
   </script>
@@ -2051,9 +2046,10 @@
      تعمل على مشروع Firebase مستقل (Realtime Database) ولا ترتبط ببيانات التطبيق الأخرى.
 
      هيكل البيانات في القاعدة الجديدة:
-       lib/departments/{branchId}/{deptId}            = { name, ord }
+       lib/departments/{cat}/{branchId}/_meta         = { name, icon, ord }     ← الفرع (يُدار من لوحة التحكم)
+       lib/departments/{cat}/{branchId}/{deptId}      = { name, ord }
        lib/items/{cat}/{deptId}/{stageId}/{itemId}    = { title, url, cover?, desc?, ord }
-     branchId: industrial | it | agricultural | applied_arts | commerce
+       lib/stats/{cat}/{branchId}/{deptId}            = عدد زيارات القسم (مستقل لكل صفحة)
      cat:      books | handouts | candidates | exams
      stageId:  s1 | s2 | s3
      ===================================================================== */
@@ -2074,13 +2070,7 @@
       { id: 'candidates', name: 'المرشحات',         hint: 'مرشحات الامتحانات',   icon: 'list-checks', grad: 'from-emerald-400 to-teal-500', tc: 'text-emerald-400', glow: 'bg-emerald-500/20', tint: 'from-emerald-500/10 to-teal-500/5', shadow: 'shadow-emerald-500/20' },
       { id: 'exams',      name: 'الأسئلة الوزارية', hint: 'أسئلة السنوات السابقة', icon: 'scroll-text', grad: 'from-rose-400 to-pink-500',    tc: 'text-rose-400',    glow: 'bg-rose-500/20',    tint: 'from-rose-500/10 to-pink-500/5',    shadow: 'shadow-rose-500/20' }
     ];
-    const LIB_BRANCHES = [
-      { id: 'industrial',   name: 'الصناعي',                    icon: 'factory' },
-      { id: 'it',           name: 'الحاسوب وتقنية المعلومات',   icon: 'laptop' },
-      { id: 'agricultural', name: 'الزراعي',                    icon: 'wheat' },
-      { id: 'applied_arts', name: 'الفنون التطبيقية',           icon: 'palette' },
-      { id: 'commerce',     name: 'التجارة',                    icon: 'briefcase' }
-    ];
+    const SAFE_ICONS = ['factory','laptop','wheat','palette','briefcase','wrench','zap','building-2','graduation-cap','heart-pulse','utensils','folder-open'];
     const LIB_STAGES = [
       { id: 's1', name: 'الأول المهني',           num: '١' },
       { id: 's2', name: 'الثاني المهني',          num: '٢' },
@@ -2222,14 +2212,31 @@
     }
 
     function vBranch(c) {
-      LIB_BRANCHES.forEach((br, i) => body.append(row({ k: c.cat, icon: br.icon, title: br.name, sub: 'اضغط لاختيار القسم', on: () => push({ step: 'dept', cat: c.cat, branch: br }) }, i)));
+      body.append(skeleton(4));
+      const p = 'lib/departments/' + c.cat.id;
+      const go = () => {
+        body.innerHTML = ''; body.append(skeleton(4));
+        load(p).then(v => {
+          if (cur() !== c) return;
+          body.innerHTML = '';
+          const list = Object.entries(v || {}).filter(([k, x]) => x && typeof x === 'object' && x._meta && x._meta.name).map(([id, x]) => Object.assign({ id }, x._meta))
+            .sort((a, b) => ((+a.ord || 0) - (+b.ord || 0)) || String(a.name).localeCompare(String(b.name), 'ar'));
+          if (!list.length) { body.append(stateBox('folder-open', 'لم تُضف فروع في هذه الصفحة بعد.')); icons(); return; }
+          list.forEach((b, i) => {
+            const br = { id: b.id, name: b.name, icon: SAFE_ICONS.indexOf(b.icon) >= 0 ? b.icon : 'folder-open' };
+            body.append(row({ k: c.cat, icon: br.icon, title: br.name, sub: 'اضغط لاختيار القسم', on: () => push({ step: 'dept', cat: c.cat, branch: br }) }, i));
+          });
+          icons();
+        }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache[p]; go(); })); icons(); });
+      };
+      go();
     }
 
-    /* ---------- عدّاد زيارات الأقسام: lib/stats/{branchId}/{deptId} = رقم ---------- */
+    /* ---------- عدّاد زيارات الأقسام (مستقل لكل صفحة): lib/stats/{cat}/{branchId}/{deptId} = رقم ---------- */
     const pending = {};
-    function hitDept(bid, did) {
+    function hitDept(cid, bid, did) {
       const db = getDb(); if (!db) return;
-      const key = bid + '/' + did;
+      const key = cid + '/' + bid + '/' + did;
       if (pending[key]) return;                       /* منع العد المزدوج عند الضغط السريع */
       const job = db.ref('lib/stats/' + key).transaction(v => (typeof v === 'number' && v >= 0 ? v : 0) + 1)
         .catch(e => console.warn('lib stats:', e && e.code));
@@ -2237,12 +2244,12 @@
       const done = () => { delete pending[key]; };
       job.then(done, done);
     }
-    function loadStats(bid) {
+    function loadStats(cid, bid) {
       const db = getDb(); if (!db) return Promise.resolve({});
       const waits = Object.keys(pending).map(k => Promise.race([pending[k], new Promise(r => setTimeout(r, 3000))]));
       return Promise.all(waits).then(() => new Promise(res => {
         const t = setTimeout(() => res({}), 8000);
-        db.ref('lib/stats/' + bid).once('value').then(s => { clearTimeout(t); res(s.val() || {}); }).catch(() => { clearTimeout(t); res({}); });
+        db.ref('lib/stats/' + cid + '/' + bid).once('value').then(s => { clearTimeout(t); res(s.val() || {}); }).catch(() => { clearTimeout(t); res({}); });
       }));
     }
 
@@ -2250,18 +2257,18 @@
       body.append(skeleton(4));
       const go = () => {
         body.innerHTML = ''; body.append(skeleton(4));
-        Promise.all([load('lib/departments/' + c.branch.id), loadStats(c.branch.id)]).then(([v, st]) => {
+        Promise.all([load('lib/departments/' + c.cat.id + '/' + c.branch.id), loadStats(c.cat.id, c.branch.id)]).then(([v, st]) => {
           if (cur() !== c) return;
           body.innerHTML = '';
-          const list = toList(v).filter(d => d.name);
+          const list = toList(v).filter(d => d.name && d.id !== '_meta');
           if (!list.length) { body.append(stateBox('folder-open', 'لم تُضف أقسام لهذا الفرع بعد.')); icons(); return; }
           list.forEach(d => { d.views = Math.max(0, +(st && st[d.id]) || 0); });
           list.sort((a, b) => b.views - a.views);      /* من الأعلى زيارة إلى الأقل (والتساوي يبقى بترتيب ord) */
           if (list.length > 1) body.append(el('p', 'text-[11px] text-slate-400 mb-3 font-semibold', 'الأقسام مرتبة حسب الأكثر زيارة'));
           list.forEach((d, i) => body.append(row({ k: c.cat, icon: 'folder-open', title: d.name, sub: 'اضغط لاختيار المرحلة', views: d.views, rank: d.views > 0 && i < 3 ? i + 1 : 0,
-            on: () => { hitDept(c.branch.id, d.id); push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } }); } }, i)));
+            on: () => { hitDept(c.cat.id, c.branch.id, d.id); push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } }); } }, i)));
           icons();
-        }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache['lib/departments/' + c.branch.id]; go(); })); icons(); });
+        }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache['lib/departments/' + c.cat.id + '/' + c.branch.id]; go(); })); icons(); });
       };
       go();
     }
