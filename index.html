@@ -2471,7 +2471,7 @@
         e.classList.toggle('hidden', !on); i.classList.toggle('jn-bad', !!on);
         if (on) { $('jn-nm').textContent = nm || ''; e.classList.remove('jn-pop'); void e.offsetWidth; e.classList.add('jn-pop'); i.focus(); try { i.select(); } catch (x) {} setTimeout(() => { try { e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) {} }, 80); }
       };
-      const showJoin = () => { hideLoad(); const rc0 = rcLoad(), has = !!(rc0 && rc0.c); setJmode(has); if (has) { $('chat-join-code').value = String(rc0.c); $('chat-join-intro').textContent = 'وجدنا معرف حسابك، اضغط «تم» للدخول.'; } pending = null; joinBusy(false); nameTaken(false); $('chat-join-name').value = name; show($('chat-join'), true); paintJoin(); };
+      const showJoin = () => { hideLoad(); const rc0 = rcLoad(), has = !!(rc0 && rc0.c); setJmode(has); if (!has) $('chat-join-code').value = ''; if (has) { $('chat-join-code').value = String(rc0.c); $('chat-join-intro').textContent = 'وجدنا معرف حسابك، اضغط «تم» للدخول.'; } pending = null; joinBusy(false); nameTaken(false); $('chat-join-name').value = name; show($('chat-join'), true); paintJoin(); };
       const hideJoin = () => { show($('chat-join'), false); joinBusy(false); };
 
       /* ----- التمرير والتنقل ----- */
@@ -3133,7 +3133,7 @@
         detachMe();
         if (!u) {
           const was = registered; myUid = ''; authBakClear();
-          resetChat(); if (was) { if (!softOut) rcClear(); toast(softOut ? 'تم تسجيل الخروج' : 'تم تسجيل الخروج وحذف حسابك'); } softOut = false; return; }
+          if (!softOut) rcClear(); resetChat(); if (was) { toast(softOut ? 'تم تسجيل الخروج' : 'تم تسجيل الخروج وحذف حسابك'); } softOut = false; return; }
         myUid = u.uid; meRef = db.ref('profiles/' + myUid);
         meRef.on('value', async sn => {
           const v = sn.val();
@@ -3495,6 +3495,7 @@
           up['typing/' + uid] = null; up['sec/' + uid] = null; up['avatars/' + uid] = null; if (myKey) up['names/' + myKey] = null; up['profiles/' + uid] = null;
           await db.ref().update(up);
         } catch (e) { loggingOut = false; toast('تعذّر حذف الحساب، حاول مرة أخرى'); return; }
+        rcClear(); $('chat-join-code').value = '';   /* الحساب حُذف: يُمسح المعرف المحفوظ فلا يظهر في شاشة التسجيل */
         try { await auth.currentUser.delete(); } catch (e) { try { await auth.signOut(); } catch (x) {} }
         loggingOut = false;
       }
