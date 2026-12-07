@@ -1453,26 +1453,6 @@
       history.replaceState({ tab: 'home' }, '', window.location.pathname);
     });
 
-    /* شبكة أمان لأجهزة آبل: أحياناً يفقد iOS حدث click (تغيّر التخطيط/إغلاق لوحة المفاتيح بين اللمس والرفع).
-       إن انتهت لمسة قصيرة على زر دون أن يصله click نُطلقه نحن مرة واحدة */
-    (function () {
-      const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      if (!ios) return;
-      let tp = null;
-      const btnOf = t => (t && t.closest) ? t.closest('button, [role="button"], a[href]') : null;
-      document.addEventListener('touchstart', e => {
-        const b = btnOf(e.target), t = e.touches && e.touches[0];
-        tp = (b && t && e.touches.length === 1) ? { b, x: t.clientX, y: t.clientY, at: Date.now(), clicked: false } : null;
-      }, { passive: true, capture: true });
-      document.addEventListener('click', () => { if (tp) tp.clicked = true; }, true);
-      document.addEventListener('touchend', e => {
-        const q = tp; tp = null; if (!q) return;
-        const t = e.changedTouches && e.changedTouches[0]; if (!t) return;
-        if (Math.abs(t.clientX - q.x) > 10 || Math.abs(t.clientY - q.y) > 10 || Date.now() - q.at > 600) return;
-        setTimeout(() => { if (!q.clicked && !q.b.disabled && document.contains(q.b)) { q.clicked = true; try { q.b.click(); } catch (x) {} } }, 320);
-      }, { passive: true, capture: true });
-    })();
-
     // مراقبة ضغط المستخدم على زر الرجوع الفعلي في هاتفه
     window.addEventListener('popstate', (event) => {
       // رجوع (سحب الحافة في الآيفون/زر الهاتف) أثناء فتح الملف الشخصي أو الراديو أو قائمة الرسالة: نغلقها فقط ونبقى في الدردشة
