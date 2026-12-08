@@ -2265,8 +2265,17 @@
           list.forEach(d => { d.views = Math.max(0, +(st && st[d.id]) || 0); });
           list.sort((a, b) => b.views - a.views);      /* من الأعلى زيارة إلى الأقل (والتساوي يبقى بترتيب ord) */
           if (list.length > 1) body.append(el('p', 'text-[11px] text-slate-400 mb-3 font-semibold', 'الأقسام مرتبة حسب الأكثر زيارة'));
-          list.forEach((d, i) => body.append(row({ k: c.cat, icon: 'folder-open', title: d.name, sub: 'اضغط لاختيار المرحلة', views: d.views, rank: d.views > 0 && i < 3 ? i + 1 : 0,
-            on: () => { hitDept(c.cat.id, c.branch.id, d.id); push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } }); } }, i)));
+          const LINK_CAT = (c.cat.id === 'candidates' || c.cat.id === 'exams');   /* المرشحات والوزارية: القسم يفتح رابطاً خارجياً مباشرة */
+          list.forEach((d, i) => {
+            const href = LINK_CAT ? safeUrl(d.url) : null;
+            body.append(row({ k: c.cat, icon: 'folder-open', title: d.name,
+              sub: LINK_CAT ? (href ? 'اضغط لفتح الرابط' : 'لم يُضف الرابط بعد') : 'اضغط لاختيار المرحلة',
+              views: d.views, rank: d.views > 0 && i < 3 ? i + 1 : 0,
+              on: () => {
+                if (LINK_CAT) { if (!href) return; hitDept(c.cat.id, c.branch.id, d.id); window.open(href, '_blank', 'noopener,noreferrer'); return; }
+                hitDept(c.cat.id, c.branch.id, d.id); push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } });
+              } }, i));
+          });
           icons();
         }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache['lib/departments/' + c.cat.id + '/' + c.branch.id]; go(); })); icons(); });
       };
