@@ -9,10 +9,41 @@
   <meta name="googlebot" content="noindex, nofollow" />
   <meta name="theme-color" content="#000000" id="meta-theme-color" />
   <script>
+    /* داخل بعض التطبيقات (WebView) يكون التخزين المحلي معطلاً ويسبب أخطاء توقف الصفحة: نضع بديلاً مؤقتاً في الذاكرة */
+    (function () {
+      function mem() { var d = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null; }, setItem: function (k, v) { d[k] = String(v); }, removeItem: function (k) { delete d[k]; }, clear: function () { d = {}; }, key: function (i) { return Object.keys(d)[i] || null; }, get length() { return Object.keys(d).length; } }; }
+      ['localStorage', 'sessionStorage'].forEach(function (n) {
+        try { var st = window[n]; st.setItem('__t', '1'); st.removeItem('__t'); }
+        catch (e) { try { Object.defineProperty(window, n, { value: mem(), configurable: true }); } catch (e2) {} }
+      });
+    })();
+  </script>
+  <script>
     /* تطبيق الثيم المحفوظ قبل رسم الصفحة لمنع الوميض */
     (function(){ try { if (localStorage.getItem('app-theme') === 'light') document.documentElement.classList.add('theme-light'); } catch(e) {} })();
   </script>
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <!-- منع حفظ نسخة قديمة من الصفحة (مهم داخل التطبيق) -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <script>
+    /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
+       عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
+    window.APP_BUILD = '2026-12-24-5';
+    (function () {
+      try {
+        if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
+        var url = location.pathname + (location.pathname.indexOf('?') < 0 ? '?' : '&') + '_chk=' + Date.now();
+        fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+          var m = t && t.match(/window\.APP_BUILD = '([^']+)'/);
+          if (!m || m[1] === window.APP_BUILD) return;
+          if (new RegExp('[?&]v=' + m[1] + '(&|$)').test(location.search)) return;   /* منع إعادة التحميل المتكررة */
+          location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.hash);
+        }).catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
   <title>منصة منقذ المهني</title>
 
   <!-- ========================================================================= -->
@@ -4009,5 +4040,91 @@
     }
     applyTheme(document.documentElement.classList.contains('theme-light') ? 'light' : 'dark');
   </script>
+<!-- ==================== ثيم رأس السنة 2027 (يتوقف تلقائياً بعد 7 كانون الثاني 2027) ==================== -->
+<style>
+  #ny-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
+  #ny-banner{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;z-index:80;transform:translate(-50%,-140%);opacity:0;transition:transform .5s cubic-bezier(.2,.9,.3,1.2),opacity .4s;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;border-radius:999px;background:rgba(15,23,42,.92);border:1px solid rgba(245,184,74,.55);box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 18px rgba(245,184,74,.18);color:#f8fafc;font-family:'Cairo',system-ui,sans-serif;font-size:12.5px;font-weight:800;white-space:nowrap;direction:rtl}
+  #ny-banner.on{transform:translate(-50%,0);opacity:1}
+  #ny-banner .ny-t{overflow:hidden;text-overflow:ellipsis}
+  #ny-banner .ny-y{background:linear-gradient(90deg,#fde68a,#f5b84a,#f0657a);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900}
+  #ny-banner button{flex:none;width:24px;height:24px;border-radius:50%;border:0;background:rgba(148,163,184,.18);color:#cbd5e1;font-size:14px;line-height:24px;padding:0;cursor:pointer}
+  html.theme-light #ny-banner{background:rgba(255,255,255,.95);color:#0f172a;border-color:rgba(217,119,6,.5)}
+  html.theme-light #ny-banner button{color:#475569}
+</style>
+<script>
+(function () {
+  try {
+    var END = Date.UTC(2027, 0, 7, 21, 0, 0);    /* نهاية الثيم: 8 كانون الثاني 2027 الساعة 12 ليلاً بتوقيت بغداد */
+    var START = Date.UTC(2026, 11, 14, 21, 0, 0);
+    var NY = Date.UTC(2026, 11, 31, 21, 0, 0);   /* منتصف ليلة رأس السنة بتوقيت بغداد */
+    var now = Date.now();
+    if (now < START || now >= END) return;
+
+    function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+    /* ----- لافتة التهنئة (صغيرة، تُغلق، وتظهر مرة واحدة في اليوم) ----- */
+    function banner() {
+      var day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+      if (store('ny27_banner') === day) return;
+      var b = document.createElement('div'); b.id = 'ny-banner'; b.setAttribute('role', 'status');
+      var t = document.createElement('span'); t.className = 'ny-t';
+      var left = Math.ceil((NY - Date.now()) / 86400e3);
+      if (Date.now() < NY) t.innerHTML = '🎄 باقي ' + (left <= 1 ? 'يوم واحد' : left + ' ' + (left <= 10 ? 'أيام' : 'يوماً')) + ' على <span class="ny-y">2027</span> ✨';
+      else t.innerHTML = '🎉 سنة <span class="ny-y">2027</span> سعيدة! كل عام وأنتم بخير ✨';
+      var x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'إغلاق'); x.textContent = '×';
+      var hide = function () { b.classList.remove('on'); store('ny27_banner', day); setTimeout(function () { b.remove(); }, 600); };
+      x.onclick = hide;
+      b.appendChild(t); b.appendChild(x); document.body.appendChild(b);
+      /* ننتظر إغلاق نافذة الترحيب حتى لا تختفي اللافتة خلفها */
+      var tries = 0;
+      (function wait() {
+        var w = document.getElementById('welcome-modal-overlay');
+        var busy = w && !w.classList.contains('opacity-0');
+        if ((busy || tries < 2) && tries++ < 90) return setTimeout(wait, 900);
+        b.classList.add('on');
+        setTimeout(hide, 9000);
+      })();
+    }
+
+    /* ----- ثلج خفيف (يتوقف عند إخفاء الصفحة، ولا يعمل مع تقليل الحركة) ----- */
+    function snow() {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var c = document.createElement('canvas'); c.id = 'ny-snow'; c.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(c);
+      var ctx = c.getContext('2d'); if (!ctx) return;
+      var W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), flakes = [], last = 0, run = true;
+      function size() { W = window.innerWidth; H = window.innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+      function mk(top) { return { x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 0.8 + Math.random() * 2.2, s: 18 + Math.random() * 38, w: Math.random() * 6.28, d: 8 + Math.random() * 16, a: 0.35 + Math.random() * 0.5, g: Math.random() < 0.12 }; }
+      size();
+      var N = Math.round(Math.min(55, Math.max(22, W * H / 14000)));
+      for (var i = 0; i < N; i++) flakes.push(mk(false));
+      window.addEventListener('resize', size);
+      document.addEventListener('visibilitychange', function () { run = document.visibilityState !== 'hidden'; if (run) { last = 0; requestAnimationFrame(tick); } });
+      var light = function () { return document.documentElement.classList.contains('theme-light'); };
+      function tick(t) {
+        if (!run) return;
+        var dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t;
+        ctx.clearRect(0, 0, W, H);
+        var lt = light();
+        for (var i = 0; i < flakes.length; i++) {
+          var f = flakes[i];
+          f.y += f.s * dt; f.w += dt * 0.9; f.x += Math.sin(f.w) * f.d * dt;
+          if (f.y > H + 10) { flakes[i] = mk(true); continue; }
+          if (f.x < -10) f.x = W + 10; else if (f.x > W + 10) f.x = -10;
+          ctx.globalAlpha = f.a;
+          ctx.fillStyle = f.g ? (lt ? '#d97706' : '#fcd34d') : (lt ? '#7fb3d9' : '#ffffff');
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function start() { snow(); banner(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  } catch (e) { /* لا شيء: الثيم إضافة شكلية فقط */ }
+})();
+</script>
 </body>
 </html>
