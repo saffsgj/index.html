@@ -2283,6 +2283,7 @@
     }
 
     function vStage(c) {
+      if (isHand(c)) return vStageHand(c);
       LIB_STAGES.forEach((s, i) => body.append(row({ k: c.cat, num: s.num, title: s.name, sub: c.dept.name, on: () => push({ step: 'items', cat: c.cat, branch: c.branch, dept: c.dept, stage: s }) }, i)));
     }
 
@@ -2370,21 +2371,360 @@
       go();
     }
 
+    /* =====================================================================
+       الملازم: فرع ← قسم ← مرحلة ← مادة ← ملفات المادة
+       المادة تُحفظ كعنصر في نفس مسار المحتوى (متوافق مع قواعد Firebase الحالية):
+         lib/items/handouts/{deptId}/{stageId}/{subjectId} = { title, kind:'subject', ord, url?, files:{ {fileId}:{ title, url, desc?, ord } } }
+       الملفات القديمة (عنصر فيه url بدون files) تبقى ظاهرة تحت «ملفات أخرى».
+       إعدادات قفل الانستغرام: lib/items/handouts/_cfg/gate/ig = { on, username, image, minAway, msg }
+       ===================================================================== */
+    const isHand = c => !!(c && c.cat && c.cat.id === 'handouts');
+    const isSubject = x => !!(x && (x.kind === 'subject' || (x.files && typeof x.files === 'object')));
+    function subjectFiles(s) {
+      return toList(s && s.files).filter(f => f && f.title && safeUrl(f.url));
+    }
+
+    function vStageHand(c) {
+      body.append(el('p', 'text-[11px] text-slate-400 mb-3 font-semibold', 'اختر مرحلتك الدراسية'));
+      LIB_STAGES.forEach((s, i) => {
+        const go = () => push({ step: 'subjects', cat: c.cat, branch: c.branch, dept: c.dept, stage: s });
+        if (s.id !== 's3') { body.append(row({ k: c.cat, num: s.num, title: s.name, sub: c.dept.name, on: go }, i)); return; }
+        /* المرحلة الثالثة (السادس): بطاقة مميزة */
+        const b = el('button', 'lib-in relative w-full mt-1 rounded-3xl p-[2px] shadow-2xl active:scale-[0.985] transition-all text-right overflow-hidden');
+        b.type = 'button';
+        b.style.background = 'linear-gradient(135deg,#f5b84a,#f0657a 55%,#8b5cf6)';
+        b.style.boxShadow = '0 10px 30px rgba(240,101,122,.28)';
+        const inner = el('div', 'relative flex items-center gap-3 p-4 rounded-[22px] bg-slate-900 overflow-hidden');
+        const glow = el('div', 'absolute -top-12 -left-10 w-32 h-32 rounded-full blur-3xl pointer-events-none');
+        glow.style.background = 'rgba(245,184,74,.22)';
+        const ic = el('div', 'shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-lg');
+        ic.style.background = 'linear-gradient(135deg,#f5b84a,#f0657a)';
+        ic.append(el('span', 'text-xl font-black', s.num));
+        const t = el('div', 'relative min-w-0 flex-1');
+        const badge = el('span', 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black text-white mb-1');
+        badge.style.background = 'linear-gradient(90deg,#f5b84a,#f0657a)';
+        badge.append(icon('star', 'w-3 h-3'), el('span', '', 'مرحلة السادس • الوزاري'));
+        t.append(badge, el('div', 'text-[15px] font-black text-slate-100 leading-snug', s.name), el('div', 'text-[11px] text-slate-400 mt-0.5', c.dept.name));
+        inner.append(glow, ic, t, icon('chevron-left', 'relative w-5 h-5 text-slate-400 shrink-0'));
+        b.append(inner);
+        b.onclick = go;
+        body.append(b);
+      });
+    }
+
+    function subjectRow(s, i, k, n, on) {
+      const b = el('button', 'lib-in w-full flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg active:scale-[0.985] transition-all text-right');
+      b.type = 'button';
+      b.dataset.t = String(s.title || '').toLowerCase();
+      const ic = el('div', 'shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-tr p-[2px] ' + k.grad);
+      const inner = el('div', 'w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center ' + k.tc);
+      inner.append(icon('book-marked', 'w-6 h-6')); ic.append(inner);
+      const t = el('div', 'min-w-0 flex-1');
+      t.append(el('div', 'text-sm font-extrabold text-slate-100 leading-snug lib-clamp2', s.title));
+      t.append(el('div', 'text-[11px] text-slate-400 mt-0.5', n ? (n === 1 ? 'ملف واحد' : n + ' ملفات') : 'لا توجد ملفات بعد'));
+      const cnt = el('div', 'shrink-0 min-w-[30px] h-7 px-2 rounded-full bg-slate-800/80 border border-slate-700/50 flex items-center justify-center text-[11px] font-bold ' + k.tc, String(n));
+      b.append(ic, t, cnt, icon('chevron-left', 'w-5 h-5 text-slate-500 shrink-0'));
+      b.onclick = on;
+      return b;
+    }
+
+    function searchBox(wraps) {
+      const inp = el('input', 'w-full mb-3 rounded-2xl bg-slate-800/70 border border-slate-700/60 text-slate-100 placeholder-slate-500 px-4 py-2.5 text-base outline-none focus:border-amber-500/60');
+      inp.type = 'search'; inp.placeholder = 'ابحث بالاسم…'; inp.autocomplete = 'off'; inp.setAttribute('enterkeyhint', 'search');
+      inp.oninput = () => { const q = inp.value.trim().toLowerCase(); wraps.forEach(w => [...w.children].forEach(n => { if (n.dataset.t != null) n.classList.toggle('hidden', !!q && !n.dataset.t.includes(q)); })); };
+      return inp;
+    }
+
+    function vSubjects(c) {
+      const p = 'lib/items/' + c.cat.id + '/' + c.dept.id + '/' + c.stage.id;
+      const go = () => {
+        body.innerHTML = ''; body.append(skeleton(5));
+        Promise.all([load(p), loadItemStats(c)]).then(([v, st]) => {
+          if (cur() !== c) return;
+          body.innerHTML = '';
+          const all = toList(v);
+          const subs = all.filter(x => isSubject(x) && x.title);
+          const loose = all.filter(x => !isSubject(x) && x.title && x.url);
+          if (!subs.length && !loose.length) { body.append(stateBox('inbox', 'لا توجد مواد في هذه المرحلة بعد.')); icons(); return; }
+          const head = el('div', 'flex items-center justify-between mb-3');
+          head.append(el('span', 'text-xs font-bold text-slate-300', 'المواد • ' + c.stage.name),
+            el('span', 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700/50 ' + c.cat.tc, subs.length + ' مادة'));
+          body.append(head);
+          const wrap = el('div', 'space-y-2.5'), wrap2 = el('div', 'space-y-2.5');
+          if (subs.length + loose.length > 6) body.append(searchBox([wrap, wrap2]));
+          subs.forEach((s, i) => {
+            const files = subjectFiles(s);
+            wrap.append(subjectRow(s, i, c.cat, files.length, () => push({ step: 'files', cat: c.cat, branch: c.branch, dept: c.dept, stage: c.stage, subject: { id: s.id, name: s.title } })));
+          });
+          body.append(wrap);
+          if (loose.length) {
+            loose.forEach(x => { x.views = Math.max(0, +(st && st[x.id]) || 0); });
+            body.append(el('p', 'text-xs font-bold text-slate-300 mt-5 mb-2.5', 'ملفات أخرى'));
+            loose.forEach((it, i) => wrap2.append(itemCard(it, i, c.cat, { views: it.views, rank: 0 }, c)));
+            body.append(wrap2);
+          }
+          icons();
+        }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache[p]; go(); })); icons(); });
+      };
+      go();
+    }
+
+    function vFiles(c) {
+      const p = 'lib/items/' + c.cat.id + '/' + c.dept.id + '/' + c.stage.id;
+      const go = () => {
+        body.innerHTML = ''; body.append(skeleton(4));
+        Promise.all([load(p), loadItemStats(c)]).then(([v, st]) => {
+          if (cur() !== c) return;
+          body.innerHTML = '';
+          const s = v && v[c.subject.id];
+          const files = subjectFiles(s).map(f => Object.assign({}, f, { id: c.subject.id + '_' + f.id }));
+          if (!files.length) { body.append(stateBox('inbox', 'لا توجد ملفات في هذه المادة بعد.')); icons(); return; }
+          files.forEach(x => { x.views = Math.max(0, +(st && st[x.id]) || 0); });
+          const head = el('div', 'flex items-center justify-between mb-3');
+          head.append(el('span', 'text-xs font-bold text-slate-300 truncate', c.subject.name),
+            el('span', 'shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700/50 ' + c.cat.tc, files.length + ' ملف'));
+          body.append(head);
+          const wrap = el('div', 'space-y-2.5');
+          if (files.length > 6) body.append(searchBox([wrap]));
+          files.forEach((it, i) => wrap.append(itemCard(it, i, c.cat, { views: it.views, rank: 0 }, c)));
+          body.append(wrap);
+          icons();
+        }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache[p]; go(); })); icons(); });
+      };
+      go();
+    }
+
+    /* =====================================================================
+       قفل متابعة الانستغرام قبل فتح الملازم
+       ملاحظة صادقة: لا يمكن لأي صفحة ويب التحقق فعلياً من المتابعة (انستغرام لا يوفّر ذلك).
+       القفل يتحقق أن الطالب فتح الحساب فعلاً وبقي خارج الصفحة مدة كافية ثم رجع.
+       ===================================================================== */
+    const GATE_DEF = { on: true, username: 'bb5y58', image: '', minAway: 6, msg: '', ver: 1 };
+    const GATE_PEND = 'lib_ig_pending';
+    const memLS = {};
+    let gateCfg = null, gateCfgP = null, gateSession = null;
+
+    function lsGet(k) {
+      try { const v = localStorage.getItem(k); if (v != null) return v; } catch (e) {}
+      if (memLS[k] != null) return memLS[k];
+      try { const m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')); if (m) return decodeURIComponent(m[1]); } catch (e) {}
+      return null;
+    }
+    function lsSet(k, v) {
+      memLS[k] = v;
+      try { localStorage.setItem(k, v); } catch (e) {}
+      try { document.cookie = k + '=' + encodeURIComponent(v) + ';max-age=31536000;path=/;SameSite=Lax'; } catch (e) {}
+    }
+    function lsDel(k) {
+      delete memLS[k];
+      try { localStorage.removeItem(k); } catch (e) {}
+      try { document.cookie = k + '=;max-age=0;path=/'; } catch (e) {}
+    }
+    function driveImg(u) {
+      const s = safeUrl(u); if (!s) return null;
+      const m = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/);
+      return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w400' : s;
+    }
+    function okKey(cfg) { return 'lib_ig_ok_' + String(cfg.username).toLowerCase() + (cfg.ver > 1 ? '_v' + cfg.ver : ''); }
+    function loadGateCfg() {
+      if (gateCfg) return Promise.resolve(gateCfg);
+      if (gateCfgP) return gateCfgP;
+      gateCfgP = load('lib/items/handouts/_cfg/gate').then(v => {
+        const g = (v && v.ig) || {};
+        const u = String(g.username || '').trim().replace(/^@/, '');
+        return {
+          on: g.on !== false,
+          username: /^[A-Za-z0-9._]{1,30}$/.test(u) ? u : GATE_DEF.username,
+          image: driveImg(g.image) || '',
+          minAway: Math.min(60, Math.max(3, +g.minAway || GATE_DEF.minAway)),
+          msg: String(g.msg || '').slice(0, 300),
+          ver: Math.max(1, Math.floor(+g.ver || 1))
+        };
+      }).catch(() => Object.assign({}, GATE_DEF)).then(cfg => { gateCfg = cfg; gateCfgP = null; return cfg; });
+      return gateCfgP;
+    }
+    function gateOpen(cfg) { return !cfg.on || !!lsGet(okKey(cfg)); }
+    function gateUnlock(cfg) { lsSet(okKey(cfg), String(Date.now())); lsDel(GATE_PEND); gateSession = null; }
+    function readPend() { try { return JSON.parse(lsGet(GATE_PEND) || 'null'); } catch (e) { return null; } }
+
+    /* تتبع خروج الطالب إلى انستغرام ورجوعه (يعمل على ايفون واندرويد والمتصفحات داخل التطبيقات) */
+    function markLeft() {
+      const p = readPend(); if (!p) return;
+      if (!p.h) { p.h = Date.now(); p.left = 1; lsSet(GATE_PEND, JSON.stringify(p)); }
+    }
+    function markBack() {
+      const p = readPend(); if (!p || !p.h) return;
+      p.away = (p.away || 0) + Math.max(0, Date.now() - p.h); p.h = 0; p.back = 1;
+      lsSet(GATE_PEND, JSON.stringify(p));
+      if (gateSession) gateSession();
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') markLeft(); else markBack(); });
+    window.addEventListener('pagehide', markLeft);
+    window.addEventListener('pageshow', () => { if (document.visibilityState !== 'hidden') markBack(); });
+    window.addEventListener('focus', () => { const p = readPend(); if (p && p.h) markBack(); });
+
+    function igLinks(u) {
+      const web = 'https://www.instagram.com/' + encodeURIComponent(u) + '/';
+      const ua = navigator.userAgent || '';
+      const android = /Android/i.test(ua);
+      const inApp = /FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Line\/|Telegram|; wv\)|WebView/i.test(ua);
+      const app = (android && !inApp)
+        ? 'intent://www.instagram.com/_u/' + encodeURIComponent(u) + '/#Intent;package=com.instagram.android;scheme=https;S.browser_fallback_url=' + encodeURIComponent(web) + ';end'
+        : web;   /* ايفون: رابط https يفتح تطبيق انستغرام تلقائياً إن كان مثبتاً */
+      return { web, app, android, inApp };
+    }
+
+    function igIcon(cls) {
+      const ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg');
+      sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('fill', 'none'); sv.setAttribute('stroke', 'currentColor');
+      sv.setAttribute('stroke-width', '2'); sv.setAttribute('stroke-linecap', 'round'); sv.setAttribute('stroke-linejoin', 'round');
+      sv.setAttribute('class', cls || 'w-5 h-5');
+      sv.innerHTML = '<rect x="2" y="2" width="20" height="20" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"/>';
+      return sv;
+    }
+    function avatar(cfg) {
+      const ring = el('div', 'relative w-28 h-28 rounded-full p-[3px] shadow-2xl');
+      ring.style.background = 'conic-gradient(from 200deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75)';
+      const hole = el('div', 'w-full h-full rounded-full p-[3px] bg-slate-900');
+      const box = el('div', 'w-full h-full rounded-full overflow-hidden bg-slate-800 flex items-center justify-center');
+      const letters = () => {
+        box.innerHTML = '';
+        const f = el('div', 'w-full h-full flex items-center justify-center text-white text-3xl font-black');
+        f.style.background = 'linear-gradient(135deg,#f58529,#dd2a7b 55%,#8134af)';
+        f.textContent = cfg.username.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'IG';
+        box.append(f);
+      };
+      const srcs = [cfg.image, 'https://unavatar.io/instagram/' + encodeURIComponent(cfg.username) + '?fallback=false'].filter(Boolean);
+      const next = () => {
+        const s = srcs.shift(); if (!s) return letters();
+        const img = document.createElement('img');
+        img.alt = cfg.username; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
+        img.className = 'w-full h-full object-cover';
+        let done = false;
+        const t = setTimeout(() => { if (!done) { done = true; next(); } }, 7000);
+        img.onload = () => { if (done) return; done = true; clearTimeout(t); if (img.naturalWidth < 8) return next(); box.innerHTML = ''; box.append(img); };
+        img.onerror = () => { if (done) return; done = true; clearTimeout(t); next(); };
+        img.src = s;
+      };
+      letters(); next();
+      const badge = el('div', 'absolute -bottom-1 -left-1 w-9 h-9 rounded-full border-4 border-slate-900 flex items-center justify-center text-white');
+      badge.style.background = 'linear-gradient(135deg,#f58529,#dd2a7b,#8134af)';
+      badge.append(igIcon('w-4 h-4'));
+      hole.append(box); ring.append(hole, badge);
+      return ring;
+    }
+
+    function vGate(c, cfg, done) {
+      body.innerHTML = '';
+      const L = igLinks(cfg.username);
+      const need = cfg.minAway * 1000;
+      const w = el('div', 'lib-in flex flex-col items-center text-center px-2 pt-2 pb-8');
+      const card = el('div', 'relative w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden px-5 pt-7 pb-5 flex flex-col items-center');
+      const glow = el('div', 'absolute -top-16 inset-x-0 mx-auto w-56 h-40 rounded-full blur-3xl pointer-events-none');
+      glow.style.background = 'radial-gradient(closest-side,rgba(221,42,123,.35),transparent)';
+      card.append(glow, avatar(cfg));
+      card.append(el('div', 'relative mt-3 text-lg font-black text-slate-100', '@' + cfg.username));
+      card.append(el('div', 'relative mt-1 text-[11px] font-bold text-slate-400', 'حساب منصة منقذ المهني على انستغرام'));
+      const lock = el('div', 'relative mt-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-[11px] font-bold text-slate-300');
+      lock.append(icon('lock', 'w-3.5 h-3.5'), el('span', '', 'الملازم مقفلة حتى تتابع الحساب'));
+      card.append(lock);
+      card.append(el('p', 'relative mt-3 text-sm text-slate-300 leading-7 font-semibold', cfg.msg || 'تابع حسابنا على انستغرام لتفتح جميع الملازم مجاناً، وتصلك كل الملازم الجديدة أولاً بأول.'));
+      const steps = el('div', 'relative w-full mt-3 space-y-2 text-right');
+      [['١', 'اضغط زر «متابعة على انستغرام»'], ['٢', 'اضغط «متابعة» داخل انستغرام'], ['٣', 'ارجع لهذه الصفحة وستفتح الملازم تلقائياً']].forEach(([n, t]) => {
+        const r = el('div', 'flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-800/50 border border-slate-700/40');
+        const num = el('div', 'shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-black');
+        num.style.background = 'linear-gradient(135deg,#f58529,#dd2a7b)';
+        num.textContent = n;
+        r.append(num, el('span', 'text-[12.5px] font-bold text-slate-200', t));
+        steps.append(r);
+      });
+      card.append(steps);
+      const btn = el('a', 'relative mt-4 w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl text-white text-[15px] font-black shadow-lg active:scale-[0.98] transition-all select-none');
+      btn.style.background = 'linear-gradient(90deg,#f58529,#dd2a7b 50%,#8134af)';
+      btn.style.boxShadow = '0 10px 24px rgba(221,42,123,.35)';
+      btn.href = L.app;
+      btn.rel = 'noopener noreferrer';
+      if (!L.inApp && !(L.android && L.app.indexOf('intent:') === 0)) btn.target = '_blank';
+      btn.append(igIcon('w-5 h-5'), el('span', '', 'متابعة على انستغرام'));
+      const status = el('div', 'relative mt-3 min-h-[22px] text-[12px] font-bold text-slate-400 leading-6');
+      const confirmB = el('button', 'hidden relative mt-2 w-full py-3 rounded-2xl bg-slate-800 border border-slate-700 text-slate-100 text-sm font-extrabold active:scale-[0.98] transition-all', 'تابعت الحساب ✓ افتح الملازم');
+      confirmB.type = 'button';
+      card.append(btn, status, confirmB);
+      w.append(card);
+      w.append(el('p', 'mt-4 text-[11px] text-slate-500 leading-6 max-w-xs', 'تُفتح الملازم على هذا الجهاز مرة واحدة فقط بعد المتابعة.'));
+      body.append(w);
+      icons();
+
+      let fbTimer = 0, appTimer = 0;
+      const say = (t, tone) => { status.className = 'relative mt-3 min-h-[22px] text-[12px] font-bold leading-6 ' + (tone || 'text-slate-400'); status.textContent = t; };
+      const success = () => {
+        gateUnlock(cfg); clearTimeout(fbTimer); clearTimeout(appTimer);
+        say('شكراً لمتابعتك! جارِ فتح الملازم…', 'text-emerald-400');
+        btn.style.opacity = '.5'; btn.style.pointerEvents = 'none';
+        setTimeout(() => { if (cur() === c) done(); }, 700);
+      };
+      const check = () => {
+        if (cur() !== c) { gateSession = null; return; }
+        const p = readPend();
+        if (!p || p.u !== cfg.username) return;
+        if (p.h) return;                          /* ما زال خارج الصفحة */
+        if ((p.away || 0) >= need) return success();
+        if (p.back) say('رجعت بسرعة! افتح الحساب واضغط «متابعة» ثم ارجع هنا.', 'text-amber-400');
+      };
+      gateSession = check;
+      btn.addEventListener('click', ev => {
+        const old = readPend();
+        lsSet(GATE_PEND, JSON.stringify({ u: cfg.username, t: Date.now(), away: old && old.u === cfg.username ? (old.away || 0) : 0, h: 0 }));
+        say('افتح انستغرام واضغط «متابعة» ثم ارجع هنا…', 'text-slate-300');
+        if (L.app.indexOf('intent:') === 0) {
+          /* اندرويد (كروم): إن لم يفتح التطبيق ولا صفحة الويب خلال ثانيتين نفتح رابط الويب */
+          clearTimeout(appTimer);
+          appTimer = setTimeout(() => { const p = readPend(); if (document.visibilityState === 'visible' && p && !p.left) location.href = L.web; }, 2200);
+        }
+        /* باقي الأجهزة: الرابط يعمل طبيعياً (ضغطة حقيقية) فيفتح تطبيق انستغرام عبر الرابط العام أو المتصفح */
+        clearTimeout(fbTimer);
+        fbTimer = setTimeout(() => {
+          const p = readPend();
+          if (cur() === c && p && !p.left && document.visibilityState === 'visible') confirmB.classList.remove('hidden');
+        }, 25000);
+      });
+      confirmB.onclick = () => {
+        const p = readPend();
+        if (p && Date.now() - p.t >= 25000) success();
+        else say('افتح الحساب وتابعه أولاً.', 'text-amber-400');
+      };
+      check();
+    }
+
+    /* هل يجب عرض القفل قبل هذه الشاشة؟ */
+    function guard(c, renderer) {
+      if (!isHand(c) || c.step === 'root') return renderer(c);
+      if (gateCfg && gateOpen(gateCfg)) return renderer(c);
+      body.append(skeleton(3));
+      loadGateCfg().then(cfg => {
+        if (cur() !== c) return;
+        if (gateOpen(cfg)) { body.innerHTML = ''; renderer(c); icons(); return; }
+        titleEl.textContent = 'افتح الملازم';
+        vGate(c, cfg, () => { body.innerHTML = ''; titleEl.textContent = TITLES[c.step] || (c.subject && c.subject.name) || c.cat.name; renderer(c); icons(); });
+      });
+    }
+
     function renderCrumbs(c) {
       crumbs.innerHTML = '';
-      const parts = [c.cat && c.cat.name, c.branch && c.branch.name, c.dept && c.dept.name, c.stage && c.stage.name].filter(Boolean);
+      const parts = [c.cat && c.cat.name, c.branch && c.branch.name, c.dept && c.dept.name, c.stage && c.stage.name, c.subject && c.subject.name].filter(Boolean);
       parts.forEach((p, i) => { if (i) crumbs.append(el('span', 'text-slate-600', '‹')); crumbs.append(el('span', i === parts.length - 1 ? 'text-amber-400 font-bold' : '', p)); });
     }
 
+    const TITLES = { branch: 'اختر الفرع', dept: 'اختر القسم', stage: 'اختر المرحلة', subjects: 'اختر المادة' };
     function render() {
       const c = cur();
       body.innerHTML = ''; body.scrollTop = 0;
       bar.classList.toggle('hidden', c.step === 'root');
       if (c.step !== 'root') {
-        titleEl.textContent = { branch: 'اختر الفرع', dept: 'اختر القسم', stage: 'اختر المرحلة', items: c.cat.name }[c.step];
+        titleEl.textContent = TITLES[c.step] || (c.subject && c.subject.name) || c.cat.name;
         renderCrumbs(c);
       }
-      ({ root: vRoot, branch: vBranch, dept: vDept, stage: vStage, items: vItems })[c.step](c);
+      guard(c, ({ root: vRoot, branch: vBranch, dept: vDept, stage: vStage, items: vItems, subjects: vSubjects, files: vFiles })[c.step]);
       icons();
     }
 
