@@ -2185,6 +2185,17 @@
     };
     window.libOnEnter = function (prev, isPop) {
       if (prev !== 'library' || (!isPop && path.length > 1)) { path = [{ step: 'root' }]; render(); }
+      /* عند الدخول للمكتبة من أي زر (الشريط السفلي، بطاقة الرئيسية، القائمة) تظهر نافذة الملازم إن كانت مقفلة */
+      if (prev !== 'library') {
+        setTimeout(() => {
+          try {
+            const cfg = gateCfg || (loadGateCfg(), gateCfg);
+            if (gateOpen(cfg) || gateModalEl) return;
+            const hk = LIB_CATS.find(k => k.id === 'handouts');
+            gateModal(cfg, () => { path = [{ step: 'root' }]; push({ step: 'branch', cat: hk }); }, null, 'تخطي وتصفح المكتبة');
+          } catch (e) { console.warn('ig gate:', e); }
+        }, 250);
+      }
     };
 
     /* ---------- الشاشات ---------- */
@@ -2377,7 +2388,7 @@
        المادة تُحفظ كعنصر في نفس مسار المحتوى (متوافق مع قواعد Firebase الحالية):
          lib/items/handouts/{deptId}/{stageId}/{subjectId} = { title, kind:'subject', ord, url?, files:{ {fileId}:{ title, url, desc?, ord } } }
        الملفات القديمة (عنصر فيه url بدون files) تبقى ظاهرة تحت «ملفات أخرى».
-       إعدادات قفل الانستغرام: lib/items/handouts/_cfg/gate/ig = { on, username, image, minAway, msg }
+       قفل الانستغرام: ثابت في الكود (IG_USER و IG_IMAGE أدناه)، ويظهر من جديد كل يومين.
        ===================================================================== */
     const isHand = c => !!(c && c.cat && c.cat.id === 'handouts');
     const isSubject = x => !!(x && (x.kind === 'subject' || (x.files && typeof x.files === 'object')));
@@ -2500,7 +2511,12 @@
        ملاحظة صادقة: لا يمكن لأي صفحة ويب التحقق فعلياً من المتابعة (انستغرام لا يوفّر ذلك).
        القفل يتحقق أن الطالب فتح الحساب فعلاً وبقي خارج الصفحة مدة كافية ثم رجع.
        ===================================================================== */
-    const GATE_DEF = { on: true, username: 'bb5y58', image: '', minAway: 6, msg: '', ver: 1 };
+    /* ===== إعدادات القفل (ثابتة في الكود، لا تُقرأ من لوحة التحكم) ===== */
+    const IG_USER = 'bb5y58';          /* اسم حساب الانستغرام */
+    const IG_IMAGE = '';               /* رابط صورة الحساب (اختياري). إن تُرك فارغاً تُجلب الصورة تلقائياً أو يظهر شعار انستغرام */
+    const GATE_MIN_AWAY = 6;           /* أقل مدة (ثوانٍ) يبقى فيها الطالب في انستغرام */
+    const GATE_EVERY_MS = 2 * 24 * 60 * 60 * 1000;   /* تظهر النافذة من جديد كل يومين */
+    const GATE_DEF = { on: true, username: IG_USER, image: IG_IMAGE, minAway: GATE_MIN_AWAY, msg: '', ver: 1 };
     const GATE_PEND = 'lib_ig_pending';
     const memLS = {};
     let gateCfg = null, gateCfgP = null, gateSession = null;
@@ -2526,25 +2542,13 @@
       const m = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/);
       return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w400' : s;
     }
-    function okKey(cfg) { return 'lib_ig_unlock_v2_' + String(cfg.username).toLowerCase() + (cfg.ver > 1 ? '_v' + cfg.ver : ''); }
-    function loadGateCfg() {
-      if (gateCfg) return Promise.resolve(gateCfg);
-      if (gateCfgP) return gateCfgP;
-      gateCfgP = load('lib/items/handouts/_cfg/gate').then(v => {
-        const g = (v && v.ig) || {};
-        const u = String(g.username || '').trim().replace(/^@/, '');
-        return {
-          on: g.on !== false,
-          username: /^[A-Za-z0-9._]{1,30}$/.test(u) ? u : GATE_DEF.username,
-          image: driveImg(g.image) || '',
-          minAway: Math.min(60, Math.max(3, +g.minAway || GATE_DEF.minAway)),
-          msg: String(g.msg || '').slice(0, 300),
-          ver: Math.max(1, Math.floor(+g.ver || 1))
-        };
-      }).catch(() => Object.assign({}, GATE_DEF)).then(cfg => { gateCfg = cfg; gateCfgP = null; return cfg; });
-      return gateCfgP;
+    function okKey(cfg) { return 'lib_ig_unlock_v3_' + String(cfg.username).toLowerCase(); }
+    function loadGateCfg() { gateCfg = Object.assign({}, GATE_DEF, { image: driveImg(IG_IMAGE) || '' }); return Promise.resolve(gateCfg); }
+    function gateOpen(cfg) {
+      if (!cfg.on) return true;
+      const t = +lsGet(okKey(cfg)) || 0;
+      return t > 0 && Date.now() - t < GATE_EVERY_MS && Date.now() >= t - 60000;
     }
-    function gateOpen(cfg) { return !cfg.on || !!lsGet(okKey(cfg)); }
     function gateUnlock(cfg) { lsSet(okKey(cfg), String(Date.now())); lsDel(GATE_PEND); gateSession = null; }
     function readPend() { try { return JSON.parse(lsGet(GATE_PEND) || 'null'); } catch (e) { return null; } }
 
@@ -2624,7 +2628,7 @@
       const m = ov.firstChild; if (m) { m.classList.remove('scale-100'); m.classList.add('scale-95'); }
       setTimeout(() => ov.remove(), 320);
     }
-    function gateModal(cfg, onOk, onCancel) {
+    function gateModal(cfg, onOk, onCancel, backLabel) {
       if (gateModalEl) gateModalEl.remove();
       const L = igLinks(cfg.username);
       const need = cfg.minAway * 1000;
@@ -2660,9 +2664,9 @@
       const confirmB = el('button', 'hidden w-full py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-extrabold active:scale-[0.98] transition', 'تابعت الحساب ✓ افتح الملازم');
       confirmB.type = 'button';
       const back = el('button', 'w-full py-3 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-300 font-extrabold text-xs active:scale-[0.98] transition flex items-center justify-center gap-2');
-      back.type = 'button'; back.append(el('span', '', 'رجوع'), icon('arrow-left', 'w-4 h-4'));
+      back.type = 'button'; back.append(el('span', '', backLabel || 'رجوع'), icon('arrow-left', 'w-4 h-4'));
       foot.append(btn, status, confirmB, back,
-        el('p', 'text-center text-[10px] text-slate-500 leading-5', 'تُفتح الملازم على هذا الجهاز مرة واحدة فقط بعد المتابعة.'));
+        el('p', 'text-center text-[10px] text-slate-500 leading-5', 'بعد المتابعة تبقى الملازم مفتوحة على هذا الجهاز لمدة يومين.'));
       m.append(g1, g2, head, steps, foot);
       m.style.maxHeight = '92vh'; m.style.width = '100%'; m.style.maxWidth = '28rem';
       ov.append(m);
@@ -2718,15 +2722,9 @@
 
     /* فتح الملازم: إن كانت مقفلة تظهر النافذة فوراً عند الضغط */
     function openHand(go) {
-      if (gateCfg) { if (gateOpen(gateCfg)) return go(); return gateModal(gateCfg, go); }
-      /* لا ننتظر الإنترنت أكثر من ثانية: إن تأخرت الإعدادات تظهر النافذة بالإعدادات الافتراضية (القفل مفعّل) */
-      let shown = false;
-      const t = setTimeout(() => { shown = true; const d = Object.assign({}, GATE_DEF); if (gateOpen(d)) go(); else gateModal(d, go); }, 1000);
-      loadGateCfg().then(cfg => {
-        if (shown) return;
-        clearTimeout(t); shown = true;
-        if (gateOpen(cfg)) go(); else gateModal(cfg, go);
-      });
+      const cfg = gateCfg || (loadGateCfg(), gateCfg);
+      if (gateOpen(cfg)) return go();
+      gateModal(cfg, go);
     }
     /* لإعادة تجربة القفل على جهازك: افتح الموقع مع ?igreset في آخر الرابط */
     try {
