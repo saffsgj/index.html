@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-24-5';
+    window.APP_BUILD = '2026-12-24-6';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -4043,13 +4043,15 @@
 <!-- ==================== ثيم رأس السنة 2027 (يتوقف تلقائياً بعد 7 كانون الثاني 2027) ==================== -->
 <style>
   #ny-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
-  #ny-banner{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;z-index:80;transform:translate(-50%,-140%);opacity:0;transition:transform .5s cubic-bezier(.2,.9,.3,1.2),opacity .4s;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;border-radius:999px;background:rgba(15,23,42,.92);border:1px solid rgba(245,184,74,.55);box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 18px rgba(245,184,74,.18);color:#f8fafc;font-family:'Cairo',system-ui,sans-serif;font-size:12.5px;font-weight:800;white-space:nowrap;direction:rtl}
-  #ny-banner.on{transform:translate(-50%,0);opacity:1}
-  #ny-banner .ny-t{overflow:hidden;text-overflow:ellipsis}
-  #ny-banner .ny-y{background:linear-gradient(90deg,#fde68a,#f5b84a,#f0657a);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900}
-  #ny-banner button{flex:none;width:24px;height:24px;border-radius:50%;border:0;background:rgba(148,163,184,.18);color:#cbd5e1;font-size:14px;line-height:24px;padding:0;cursor:pointer}
-  html.theme-light #ny-banner{background:rgba(255,255,255,.95);color:#0f172a;border-color:rgba(217,119,6,.5)}
-  html.theme-light #ny-banner button{color:#475569}
+  .ny-wm{display:inline-flex;align-items:center;gap:.1em;direction:rtl;white-space:nowrap;vertical-align:middle;line-height:1.25}
+  .ny-g{font-weight:900;color:transparent;-webkit-background-clip:text;background-clip:text;
+    background-image:linear-gradient(110deg,rgba(255,255,255,0) 42%,rgba(255,250,230,.75) 50%,rgba(255,255,255,0) 58%),linear-gradient(180deg,#f7e4b6 0%,#ddb070 42%,#b07a42 78%,#8d5f33 100%);
+    background-size:260% 100%,100% 100%;background-position:120% 0,0 0;animation:nyShine 5.5s ease-in-out infinite}
+  @keyframes nyShine{0%,55%{background-position:120% 0,0 0}100%{background-position:-60% 0,0 0}}
+  .ny-orn{flex:none;width:1.6em;height:1.6em;margin:-.38em .04em -.22em;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+  .ny-big{display:flex;justify-content:center;font-size:31px;margin:2px 0 4px}
+  html.theme-light .ny-g{background-image:linear-gradient(110deg,rgba(255,255,255,0) 42%,rgba(255,255,255,.8) 50%,rgba(255,255,255,0) 58%),linear-gradient(180deg,#d9a24f 0%,#b5783a 50%,#7f522a 100%)}
+  @media (prefers-reduced-motion: reduce){.ny-g{animation:none}}
 </style>
 <script>
 (function () {
@@ -4062,28 +4064,44 @@
 
     function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 
-    /* ----- لافتة التهنئة (صغيرة، تُغلق، وتظهر مرة واحدة في اليوم) ----- */
-    function banner() {
-      var day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
-      if (store('ny27_banner') === day) return;
-      var b = document.createElement('div'); b.id = 'ny-banner'; b.setAttribute('role', 'status');
-      var t = document.createElement('span'); t.className = 'ny-t';
-      var left = Math.ceil((NY - Date.now()) / 86400e3);
-      if (Date.now() < NY) t.innerHTML = '🎄 باقي ' + (left <= 1 ? 'يوم واحد' : left + ' ' + (left <= 10 ? 'أيام' : 'يوماً')) + ' على <span class="ny-y">2027</span> ✨';
-      else t.innerHTML = '🎉 سنة <span class="ny-y">2027</span> سعيدة! كل عام وأنتم بخير ✨';
-      var x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'إغلاق'); x.textContent = '×';
-      var hide = function () { b.classList.remove('on'); store('ny27_banner', day); setTimeout(function () { b.remove(); }, 600); };
-      x.onclick = hide;
-      b.appendChild(t); b.appendChild(x); document.body.appendChild(b);
-      /* ننتظر إغلاق نافذة الترحيب حتى لا تختفي اللافتة خلفها */
-      var tries = 0;
-      (function wait() {
-        var w = document.getElementById('welcome-modal-overlay');
-        var busy = w && !w.classList.contains('opacity-0');
-        if ((busy || tries < 2) && tries++ < 90) return setTimeout(wait, 900);
-        b.classList.add('on');
-        setTimeout(hide, 9000);
-      })();
+    /* ----- اسم «منقذ المهني» بشكل احتفالي (إكليل وشريطة حمراء بين الكلمتين) ----- */
+    var ORN = '<svg class="ny-orn" viewBox="0 0 64 64" aria-hidden="true">'
+      + '<circle cx="32" cy="37" r="15.5" fill="none" stroke="#2e7d4f" stroke-width="8"/>'
+      + '<circle cx="32" cy="37" r="15.5" fill="none" stroke="#3f9a63" stroke-width="3" stroke-dasharray="3 4"/>'
+      + '<circle cx="32" cy="37" r="15.5" fill="none" stroke="#1f5a37" stroke-width="1.2" stroke-dasharray="1 5" transform="rotate(20 32 37)"/>'
+      + '<g><circle cx="19" cy="44" r="2.1" fill="#f5c24a"/><circle cx="45.5" cy="45" r="2.1" fill="#e5484d"/><circle cx="32" cy="52.5" r="2.1" fill="#f5c24a"/>'
+      + '<circle cx="17.5" cy="31" r="1.8" fill="#e5484d"/><circle cx="47" cy="31.5" r="1.8" fill="#f5c24a"/><circle cx="24" cy="50" r="1.6" fill="#e5484d"/><circle cx="40.5" cy="50.5" r="1.6" fill="#fff4cc"/></g>'
+      + '<path d="M30 25 C26 32 24 40 22 49 L26.5 47 L28 51.5 C30 42 31 34 32.5 26 Z" fill="#c62f36"/>'
+      + '<path d="M34 25 C38 32 40 40 42 49 L37.5 47 L36 51.5 C34 42 33 34 31.5 26 Z" fill="#d93a41"/>'
+      + '<path d="M32 22 C26 13 14 12 15.5 20 C16.8 26.5 26 26 32 23 Z" fill="#e5484d"/>'
+      + '<path d="M32 22 C38 13 50 12 48.5 20 C47.2 26.5 38 26 32 23 Z" fill="#e5484d"/>'
+      + '<path d="M32 22 C27 16.5 20 16 19.5 19.6 C19.2 22.4 25 23.5 32 22.6 Z" fill="#b8262d"/>'
+      + '<path d="M32 22 C37 16.5 44 16 44.5 19.6 C44.8 22.4 39 23.5 32 22.6 Z" fill="#b8262d"/>'
+      + '<rect x="28.6" y="18.6" width="6.8" height="7.2" rx="2.6" fill="#f05a5f"/>'
+      + '<path d="M18 17.5 C21 15.5 25 16.2 27 18" stroke="#ff8a8d" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/>'
+      + '</svg>';
+    function wordmark(a, b, big) {
+      var w = document.createElement('span');
+      w.className = 'ny-wm' + (big ? ' ny-big' : '');
+      w.setAttribute('aria-label', a + ' ' + b);
+      w.innerHTML = '<span class="ny-g">' + a + '</span>' + ORN + '<span class="ny-g">' + b + '</span>';
+      return w;
+    }
+    function dressLogo() {
+      /* اسم المنصة في الشريط العلوي */
+      var h1 = document.querySelector('#main-header h1');
+      if (h1 && !h1.querySelector('.ny-wm')) { h1.style.backgroundImage = 'none'; h1.textContent = ''; h1.appendChild(wordmark('منقذ', 'المهني')); }
+      /* اسم المنصة في القائمة الجانبية */
+      [].forEach.call(document.querySelectorAll('h2'), function (h) {
+        if (h.textContent.trim() === 'منصة منقذ المهني' && !h.querySelector('.ny-wm')) { h.style.backgroundImage = 'none'; h.textContent = ''; h.appendChild(wordmark('منصة منقذ', 'المهني')); }
+      });
+      /* الرسالة الترحيبية */
+      var wm = document.getElementById('welcome-modal');
+      var h3 = wm && wm.querySelector('h3');
+      if (h3 && !wm.querySelector('.ny-big')) {
+        h3.parentNode.insertBefore(wordmark('منقذ', 'المهني', true), h3);
+        h3.textContent = 'أهلاً بك، وسنة 2027 سعيدة! 🎉';
+      }
     }
 
     /* ----- ثلج خفيف (يتوقف عند إخفاء الصفحة، ولا يعمل مع تقليل الحركة) ----- */
@@ -4121,7 +4139,7 @@
       requestAnimationFrame(tick);
     }
 
-    function start() { snow(); banner(); }
+    function start() { dressLogo(); snow(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   } catch (e) { /* لا شيء: الثيم إضافة شكلية فقط */ }
 })();
