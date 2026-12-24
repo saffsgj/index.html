@@ -2205,10 +2205,11 @@
           el('h3', 'z-10 text-sm font-extrabold text-slate-100 text-center leading-snug', k.name),
           el('span', 'z-10 text-[10px] text-slate-400 font-semibold text-center', k.hint),
           el('span', 'z-10 text-[10px] font-bold ' + k.tc, 'اضغط للدخول'));
-        b.onclick = () => push({ step: 'branch', cat: k });
+        b.onclick = () => { const go = () => push({ step: 'branch', cat: k }); if (k.id === 'handouts') openHand(go); else go(); };
         grid.append(b);
       });
       body.append(intro, grid);
+      loadGateCfg();   /* تجهيز إعدادات قفل الملازم مسبقاً حتى تظهر النافذة فوراً */
     }
 
     function vBranch(c) {
@@ -2614,57 +2615,74 @@
       return ring;
     }
 
-    function vGate(c, cfg, done) {
-      body.innerHTML = '';
+    /* نافذة القفل: تظهر فوراً عند الضغط على «الملازم» وبنفس شكل نافذة الترحيب */
+    let gateModalEl = null;
+    function closeGateModal() {
+      const ov = gateModalEl; if (!ov) return;
+      gateModalEl = null; gateSession = null;
+      ov.classList.remove('opacity-100'); ov.classList.add('opacity-0', 'pointer-events-none');
+      const m = ov.firstChild; if (m) { m.classList.remove('scale-100'); m.classList.add('scale-95'); }
+      setTimeout(() => ov.remove(), 320);
+    }
+    function gateModal(cfg, onOk, onCancel) {
+      if (gateModalEl) gateModalEl.remove();
       const L = igLinks(cfg.username);
       const need = cfg.minAway * 1000;
-      const w = el('div', 'lib-in flex flex-col items-center text-center px-2 pt-2 pb-8');
-      const card = el('div', 'relative w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden px-5 pt-7 pb-5 flex flex-col items-center');
-      const glow = el('div', 'absolute -top-16 inset-x-0 mx-auto w-56 h-40 rounded-full blur-3xl pointer-events-none');
-      glow.style.background = 'radial-gradient(closest-side,rgba(221,42,123,.35),transparent)';
-      card.append(glow, avatar(cfg));
-      card.append(el('div', 'relative mt-3 text-lg font-black text-slate-100', '@' + cfg.username));
-      card.append(el('div', 'relative mt-1 text-[11px] font-bold text-slate-400', 'حساب منصة منقذ المهني على انستغرام'));
-      const lock = el('div', 'relative mt-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-[11px] font-bold text-slate-300');
-      lock.append(icon('lock', 'w-3.5 h-3.5'), el('span', '', 'الملازم مقفلة حتى تتابع الحساب'));
-      card.append(lock);
-      card.append(el('p', 'relative mt-3 text-sm text-slate-300 leading-7 font-semibold', cfg.msg || 'تابع حسابنا على انستغرام لتفتح جميع الملازم مجاناً، وتصلك كل الملازم الجديدة أولاً بأول.'));
-      const steps = el('div', 'relative w-full mt-3 space-y-2 text-right');
-      [['١', 'اضغط زر «متابعة على انستغرام»'], ['٢', 'اضغط «متابعة» داخل انستغرام'], ['٣', 'ارجع لهذه الصفحة وستفتح الملازم تلقائياً']].forEach(([n, t]) => {
-        const r = el('div', 'flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-800/50 border border-slate-700/40');
-        const num = el('div', 'shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-black');
-        num.style.background = 'linear-gradient(135deg,#f58529,#dd2a7b)';
-        num.textContent = n;
-        r.append(num, el('span', 'text-[12.5px] font-bold text-slate-200', t));
-        steps.append(r);
+      const ov = el('div', 'fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[95] flex items-center justify-center p-4 transition-opacity duration-300 opacity-0 pointer-events-none');
+      ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+      const m = el('div', 'w-full max-w-md max-h-[92vh] overflow-y-auto bg-slate-900/95 border border-amber-500/40 rounded-3xl p-6 shadow-2xl shadow-amber-500/20 transform scale-95 transition-all duration-300 relative');
+      const g1 = el('div', 'absolute -top-20 -right-20 w-40 h-40 rounded-full blur-3xl pointer-events-none'); g1.style.background = 'rgba(221,42,123,.22)';
+      const g2 = el('div', 'absolute -bottom-20 -left-20 w-40 h-40 rounded-full blur-3xl pointer-events-none'); g2.style.background = 'rgba(245,133,41,.2)';
+      const head = el('div', 'text-center relative z-10 mb-5 flex flex-col items-center');
+      const av = avatar(cfg); av.classList.add('mb-3');
+      const h = el('h3', 'text-lg font-extrabold bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-500 bg-clip-text text-transparent', 'تابع حسابنا لفتح الملازم 📚');
+      head.append(av, h,
+        el('p', 'text-xs font-bold text-slate-300 mt-1', '@' + cfg.username),
+        el('p', 'text-xs text-slate-400 mt-2 leading-6', cfg.msg || 'تابع حسابنا الرسمي على انستغرام لتفتح جميع الملازم مجاناً، وتصلك الملازم الجديدة أولاً بأول.'));
+      const steps = el('div', 'space-y-3 relative z-10 mb-5 text-right');
+      [['١', 'اضغط زر «متابعة على انستغرام»', 'يفتح حسابنا في تطبيق انستغرام'], ['٢', 'اضغط «متابعة» داخل انستغرام', 'Follow'], ['٣', 'ارجع لهذه الصفحة', 'تُفتح الملازم تلقائياً']].forEach(([n, t, s]) => {
+        const r = el('div', 'flex items-center gap-3 p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700/60');
+        const num = el('div', 'shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-black');
+        num.style.background = 'linear-gradient(135deg,#f58529,#dd2a7b 60%,#8134af)'; num.textContent = n;
+        const tx = el('div', 'min-w-0');
+        tx.append(el('p', 'text-xs font-extrabold text-slate-100', t), el('p', 'text-[10px] text-slate-400', s));
+        r.append(num, tx); steps.append(r);
       });
-      card.append(steps);
-      const btn = el('a', 'relative mt-4 w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl text-white text-[15px] font-black shadow-lg active:scale-[0.98] transition-all select-none');
+      const foot = el('div', 'space-y-3 relative z-10 pt-3 border-t border-slate-800/80');
+      const btn = el('a', 'w-full py-3.5 rounded-xl text-white font-extrabold text-sm shadow-lg active:scale-[0.98] transition flex items-center justify-center gap-2 select-none');
       btn.style.background = 'linear-gradient(90deg,#f58529,#dd2a7b 50%,#8134af)';
       btn.style.boxShadow = '0 10px 24px rgba(221,42,123,.35)';
-      btn.href = L.app;
-      btn.rel = 'noopener noreferrer';
-      if (!L.inApp && !(L.android && L.app.indexOf('intent:') === 0)) btn.target = '_blank';
+      btn.href = L.app; btn.rel = 'noopener noreferrer';
+      if (!L.inApp && L.app.indexOf('intent:') !== 0) btn.target = '_blank';
       btn.append(igIcon('w-5 h-5'), el('span', '', 'متابعة على انستغرام'));
-      const status = el('div', 'relative mt-3 min-h-[22px] text-[12px] font-bold text-slate-400 leading-6');
-      const confirmB = el('button', 'hidden relative mt-2 w-full py-3 rounded-2xl bg-slate-800 border border-slate-700 text-slate-100 text-sm font-extrabold active:scale-[0.98] transition-all', 'تابعت الحساب ✓ افتح الملازم');
+      const status = el('div', 'min-h-[20px] text-center text-[12px] font-bold text-slate-400 leading-6');
+      const confirmB = el('button', 'hidden w-full py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-extrabold active:scale-[0.98] transition', 'تابعت الحساب ✓ افتح الملازم');
       confirmB.type = 'button';
-      card.append(btn, status, confirmB);
-      w.append(card);
-      w.append(el('p', 'mt-4 text-[11px] text-slate-500 leading-6 max-w-xs', 'تُفتح الملازم على هذا الجهاز مرة واحدة فقط بعد المتابعة.'));
-      body.append(w);
+      const back = el('button', 'w-full py-3 rounded-xl bg-slate-800/60 border border-slate-700/60 text-slate-300 font-extrabold text-xs active:scale-[0.98] transition flex items-center justify-center gap-2');
+      back.type = 'button'; back.append(el('span', '', 'رجوع'), icon('arrow-left', 'w-4 h-4'));
+      foot.append(btn, status, confirmB, back,
+        el('p', 'text-center text-[10px] text-slate-500 leading-5', 'تُفتح الملازم على هذا الجهاز مرة واحدة فقط بعد المتابعة.'));
+      m.append(g1, g2, head, steps, foot);
+      ov.append(m);
+      document.body.append(ov);
+      gateModalEl = ov;
       icons();
+      setTimeout(() => {
+        ov.classList.remove('opacity-0', 'pointer-events-none'); ov.classList.add('opacity-100');
+        m.classList.remove('scale-95'); m.classList.add('scale-100');
+      }, 30);
 
-      let fbTimer = 0, appTimer = 0;
-      const say = (t, tone) => { status.className = 'relative mt-3 min-h-[22px] text-[12px] font-bold leading-6 ' + (tone || 'text-slate-400'); status.textContent = t; };
+      let fbTimer = 0, appTimer = 0, finished = false;
+      const say = (t, tone) => { status.className = 'min-h-[20px] text-center text-[12px] font-bold leading-6 ' + (tone || 'text-slate-400'); status.textContent = t; };
       const success = () => {
+        if (finished) return; finished = true;
         gateUnlock(cfg); clearTimeout(fbTimer); clearTimeout(appTimer);
         say('شكراً لمتابعتك! جارِ فتح الملازم…', 'text-emerald-400');
         btn.style.opacity = '.5'; btn.style.pointerEvents = 'none';
-        setTimeout(() => { if (cur() === c) done(); }, 700);
+        setTimeout(() => { closeGateModal(); onOk && onOk(); }, 700);
       };
       const check = () => {
-        if (cur() !== c) { gateSession = null; return; }
+        if (gateModalEl !== ov) return;
         const p = readPend();
         if (!p || p.u !== cfg.username) return;
         if (p.h) return;                          /* ما زال خارج الصفحة */
@@ -2672,7 +2690,7 @@
         if (p.back) say('رجعت بسرعة! افتح الحساب واضغط «متابعة» ثم ارجع هنا.', 'text-amber-400');
       };
       gateSession = check;
-      btn.addEventListener('click', ev => {
+      btn.addEventListener('click', () => {
         const old = readPend();
         lsSet(GATE_PEND, JSON.stringify({ u: cfg.username, t: Date.now(), away: old && old.u === cfg.username ? (old.away || 0) : 0, h: 0 }));
         say('افتح انستغرام واضغط «متابعة» ثم ارجع هنا…', 'text-slate-300');
@@ -2681,11 +2699,10 @@
           clearTimeout(appTimer);
           appTimer = setTimeout(() => { const p = readPend(); if (document.visibilityState === 'visible' && p && !p.left) location.href = L.web; }, 2200);
         }
-        /* باقي الأجهزة: الرابط يعمل طبيعياً (ضغطة حقيقية) فيفتح تطبيق انستغرام عبر الرابط العام أو المتصفح */
         clearTimeout(fbTimer);
         fbTimer = setTimeout(() => {
           const p = readPend();
-          if (cur() === c && p && !p.left && document.visibilityState === 'visible') confirmB.classList.remove('hidden');
+          if (gateModalEl === ov && p && !p.left && document.visibilityState === 'visible') confirmB.classList.remove('hidden');
         }, 25000);
       });
       confirmB.onclick = () => {
@@ -2693,10 +2710,17 @@
         if (p && Date.now() - p.t >= 25000) success();
         else say('افتح الحساب وتابعه أولاً.', 'text-amber-400');
       };
+      back.onclick = () => { clearTimeout(fbTimer); clearTimeout(appTimer); closeGateModal(); onCancel && onCancel(); };
       check();
     }
 
-    /* هل يجب عرض القفل قبل هذه الشاشة؟ */
+    /* فتح الملازم: إن كانت مقفلة تظهر النافذة فوراً عند الضغط */
+    function openHand(go) {
+      if (gateCfg) { if (gateOpen(gateCfg)) return go(); return gateModal(gateCfg, go); }
+      loadGateCfg().then(cfg => { if (gateOpen(cfg)) go(); else gateModal(cfg, go); });
+    }
+
+    /* حماية إضافية: لو وصل الطالب لأي شاشة من الملازم وهي مقفلة (مثلاً بزر الرجوع) */
     function guard(c, renderer) {
       if (!isHand(c) || c.step === 'root') return renderer(c);
       if (gateCfg && gateOpen(gateCfg)) return renderer(c);
@@ -2704,8 +2728,9 @@
       loadGateCfg().then(cfg => {
         if (cur() !== c) return;
         if (gateOpen(cfg)) { body.innerHTML = ''; renderer(c); icons(); return; }
-        titleEl.textContent = 'افتح الملازم';
-        vGate(c, cfg, () => { body.innerHTML = ''; titleEl.textContent = TITLES[c.step] || (c.subject && c.subject.name) || c.cat.name; renderer(c); icons(); });
+        gateModal(cfg,
+          () => { if (cur() !== c) return; body.innerHTML = ''; renderer(c); icons(); },
+          () => { path = [{ step: 'root' }]; render(); });
       });
     }
 
