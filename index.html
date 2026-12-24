@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-24-15';
+    window.APP_BUILD = '2026-12-24-16';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -4223,10 +4223,19 @@
        تظهر عند كل فتح من 31 كانون الأول 2026 الساعة 12 ظهراً حتى نهاية 3 كانون الثاني 2027 (بتوقيت بغداد).
        للتجربة في أي وقت: أضف ?intro في آخر رابط الموقع. */
     var INTRO_FROM = Date.UTC(2026, 11, 31, 9, 0, 0), INTRO_TO = Date.UTC(2027, 0, 3, 21, 0, 0);
+    /* قبل 31 كانون الأول 12 ظهراً: تظهر مرة واحدة فقط لكل جهاز */
+    var INTRO_ONCE_KEY = 'ny27_intro_seen';
+    function introAllowed() {
+      var t = Date.now();
+      if (t >= INTRO_FROM && t < INTRO_TO) return true;   /* من 31/12 ظهراً حتى نهاية 3/1: عند كل فتح */
+      if (t < INTRO_FROM) return store(INTRO_ONCE_KEY) !== '1';
+      return false;
+    }
     function intro(fromTap) {
       var force = FORCE_INTRO;
       var t0 = Date.now();
-      if (!force && (t0 < INTRO_FROM || t0 >= INTRO_TO)) return;
+      if (!force && !introAllowed()) return;
+      if (!force && t0 < INTRO_FROM) store(INTRO_ONCE_KEY, '1');
       var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var ov = document.createElement('div'); ov.id = 'ny-intro'; ov.setAttribute('aria-hidden', 'true');
       ov.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483600;background:radial-gradient(ellipse at 50% 60%,#0b1a2e 0%,#03060c 70%);display:flex;align-items:center;justify-content:center;flex-direction:column;opacity:1;transition:opacity .7s ease;overflow:hidden;font-family:Cairo,system-ui,sans-serif;direction:rtl';
@@ -4366,7 +4375,7 @@
        وإن لم تظهر الرسالة الترحيبية لهذا الطالب تظهر المقدمة مباشرة عند فتح الموقع. */
     (function scheduleIntro() {
       var force = FORCE_INTRO, t = Date.now();
-      if (!force && (t < INTRO_FROM || t >= INTRO_TO)) return;
+      if (!force && !introAllowed()) return;
       var fired = false, orig = window.closeWelcomeModal;
       if (typeof orig === 'function') {
         window.closeWelcomeModal = function () {
