@@ -2526,7 +2526,7 @@
       const m = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/);
       return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w400' : s;
     }
-    function okKey(cfg) { return 'lib_ig_ok_' + String(cfg.username).toLowerCase() + (cfg.ver > 1 ? '_v' + cfg.ver : ''); }
+    function okKey(cfg) { return 'lib_ig_unlock_v2_' + String(cfg.username).toLowerCase() + (cfg.ver > 1 ? '_v' + cfg.ver : ''); }
     function loadGateCfg() {
       if (gateCfg) return Promise.resolve(gateCfg);
       if (gateCfgP) return gateCfgP;
@@ -2628,9 +2628,10 @@
       if (gateModalEl) gateModalEl.remove();
       const L = igLinks(cfg.username);
       const need = cfg.minAway * 1000;
-      const ov = el('div', 'fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[95] flex items-center justify-center p-4 transition-opacity duration-300 opacity-0 pointer-events-none');
+      const ov = el('div', 'fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-300 opacity-0 pointer-events-none');
+      ov.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.86);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)';
       ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-      const m = el('div', 'w-full max-w-md max-h-[92vh] overflow-y-auto bg-slate-900/95 border border-amber-500/40 rounded-3xl p-6 shadow-2xl shadow-amber-500/20 transform scale-95 transition-all duration-300 relative');
+      const m = el('div', 'w-full max-w-md overflow-y-auto bg-slate-900/95 border border-amber-500/40 rounded-3xl p-6 shadow-2xl shadow-amber-500/20 transform scale-95 transition-all duration-300 relative');
       const g1 = el('div', 'absolute -top-20 -right-20 w-40 h-40 rounded-full blur-3xl pointer-events-none'); g1.style.background = 'rgba(221,42,123,.22)';
       const g2 = el('div', 'absolute -bottom-20 -left-20 w-40 h-40 rounded-full blur-3xl pointer-events-none'); g2.style.background = 'rgba(245,133,41,.2)';
       const head = el('div', 'text-center relative z-10 mb-5 flex flex-col items-center');
@@ -2663,6 +2664,7 @@
       foot.append(btn, status, confirmB, back,
         el('p', 'text-center text-[10px] text-slate-500 leading-5', 'تُفتح الملازم على هذا الجهاز مرة واحدة فقط بعد المتابعة.'));
       m.append(g1, g2, head, steps, foot);
+      m.style.maxHeight = '92vh'; m.style.width = '100%'; m.style.maxWidth = '28rem';
       ov.append(m);
       document.body.append(ov);
       gateModalEl = ov;
@@ -2717,8 +2719,22 @@
     /* فتح الملازم: إن كانت مقفلة تظهر النافذة فوراً عند الضغط */
     function openHand(go) {
       if (gateCfg) { if (gateOpen(gateCfg)) return go(); return gateModal(gateCfg, go); }
-      loadGateCfg().then(cfg => { if (gateOpen(cfg)) go(); else gateModal(cfg, go); });
+      /* لا ننتظر الإنترنت أكثر من ثانية: إن تأخرت الإعدادات تظهر النافذة بالإعدادات الافتراضية (القفل مفعّل) */
+      let shown = false;
+      const t = setTimeout(() => { shown = true; const d = Object.assign({}, GATE_DEF); if (gateOpen(d)) go(); else gateModal(d, go); }, 1000);
+      loadGateCfg().then(cfg => {
+        if (shown) return;
+        clearTimeout(t); shown = true;
+        if (gateOpen(cfg)) go(); else gateModal(cfg, go);
+      });
     }
+    /* لإعادة تجربة القفل على جهازك: افتح الموقع مع ?igreset في آخر الرابط */
+    try {
+      if (/[?&#]igreset/i.test(location.href)) {
+        const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^lib_ig_/.test(k)) ks.push(k); }
+        ks.forEach(k => lsDel(k));
+      }
+    } catch (e) {}
 
     /* حماية إضافية: لو وصل الطالب لأي شاشة من الملازم وهي مقفلة (مثلاً بزر الرجوع) */
     function guard(c, renderer) {
