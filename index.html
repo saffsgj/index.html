@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-25-6';
+    window.APP_BUILD = '2026-12-25-7';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -2120,7 +2120,7 @@
     const LIB_CATS = [
       { id: 'books',      name: 'الكتب المنهجية',  hint: 'كتب جميع الفروع',     icon: 'book-open',  grad: 'from-sky-400 to-indigo-500',   tc: 'text-sky-400',     glow: 'bg-sky-500/20',     tint: 'from-sky-500/10 to-indigo-500/5',   shadow: 'shadow-sky-500/20' },
       { id: 'handouts',   name: 'الملازم',          hint: 'ملازم ومذكرات',       icon: 'files',      grad: 'from-amber-400 to-orange-500', tc: 'text-amber-400',   glow: 'bg-amber-500/20',   tint: 'from-amber-500/10 to-orange-500/5', shadow: 'shadow-amber-500/20' },
-      { id: 'candidates', name: 'المرشحات',         hint: 'مرشحات الامتحانات',   icon: 'list-checks', grad: 'from-emerald-400 to-teal-500', tc: 'text-emerald-400', glow: 'bg-emerald-500/20', tint: 'from-emerald-500/10 to-teal-500/5', shadow: 'shadow-emerald-500/20' },
+      { id: 'candidates', name: 'المرشحات',         hint: 'السادس الوزاري والتمهيدي',   icon: 'list-checks', grad: 'from-emerald-400 to-teal-500', tc: 'text-emerald-400', glow: 'bg-emerald-500/20', tint: 'from-emerald-500/10 to-teal-500/5', shadow: 'shadow-emerald-500/20' },
       { id: 'exams',      name: 'الأسئلة الوزارية', hint: 'أسئلة السنوات السابقة', icon: 'scroll-text', grad: 'from-rose-400 to-pink-500',    tc: 'text-rose-400',    glow: 'bg-rose-500/20',    tint: 'from-rose-500/10 to-pink-500/5',    shadow: 'shadow-rose-500/20' }
     ];
     const SAFE_ICONS = ['factory','laptop','wheat','palette','briefcase','wrench','zap','building-2','graduation-cap','heart-pulse','utensils','folder-open'];
@@ -2325,12 +2325,12 @@
           list.forEach((d, i) => {
             const href = LINK_CAT ? safeUrl(d.url) : null;
             body.append(row({ k: c.cat, icon: 'folder-open', title: d.name,
-              sub: LINK_CAT ? (href ? 'اضغط لفتح الرابط' : 'لم يُضف الرابط بعد') : CAND ? 'السادس المهني • اضغط لعرض المرشحات' : 'اضغط لاختيار المرحلة',
+              sub: LINK_CAT ? (href ? 'اضغط لفتح الرابط' : 'لم يُضف الرابط بعد') : CAND ? 'مرشحات السادس الوزاري والتمهيدي' : 'اضغط لاختيار المرحلة',
               views: d.views, rank: d.views > 0 && i < 3 ? i + 1 : 0,
               on: () => {
                 if (LINK_CAT) { if (!href) return; hitDept(c.cat.id, c.branch.id, d.id); window.open(href, '_blank', 'noopener,noreferrer'); return; }
                 hitDept(c.cat.id, c.branch.id, d.id);
-                if (CAND) { push({ step: 'subjects', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name }, stage: LIB_STAGES[2], legacy: safeUrl(d.url) }); return; }
+                if (CAND) { push({ step: 'subjects', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name }, stage: { id: 's3', name: 'السادس الوزاري والتمهيدي', num: '٣' }, legacy: safeUrl(d.url) }); return; }
                 push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } });
               } }, i));
           });
@@ -2561,15 +2561,27 @@
           const total = groups.reduce((n, g) => n + g.files.length, 0);
 
           if (CAND) {
-            const ban = el('div', 'lib-in relative overflow-hidden flex items-center gap-3 p-3.5 mb-3 rounded-2xl text-right');
-            ban.style.cssText = 'background:linear-gradient(135deg,rgba(245,184,74,.14),rgba(240,101,122,.12) 60%,rgba(139,92,246,.12));border:1px solid rgba(245,184,74,.35)';
-            const bi = el('div', 'shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-white shadow-lg');
-            bi.style.background = 'linear-gradient(135deg,#f5b84a,#f0657a)';
-            bi.append(icon('star', 'w-5 h-5'));
-            const bt = el('div', 'min-w-0 flex-1');
-            bt.append(el('div', 'text-[13.5px] font-black text-slate-100', 'مرشحات المرحلة الثالثة'),
-              el('div', 'text-[11px] font-bold mt-0.5 text-amber-300', 'السادس المهني • ' + c.dept.name));
-            ban.append(bi, bt);
+            /* تلميح المرحلة: المرشحات خاصة بالمرحلة الثالثة (السادس الوزاري والتمهيدي) */
+            const ban = el('div', 'lib-in relative overflow-hidden mb-3 rounded-2xl');
+            ban.style.cssText = 'padding:1.5px;background:linear-gradient(135deg,rgba(245,184,74,.75),rgba(240,101,122,.55) 55%,rgba(139,92,246,.6))';
+            const bin = el('div', 'relative flex items-center gap-3 rounded-[15px] bg-slate-900 px-3.5 py-3 overflow-hidden');
+            const glow = el('div', 'absolute -top-10 -left-8 w-28 h-28 rounded-full blur-3xl pointer-events-none');
+            glow.style.background = 'rgba(245,184,74,.18)';
+            const bi = el('div', 'relative shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-white');
+            bi.style.cssText = 'background:linear-gradient(135deg,#f5b84a,#f0657a);box-shadow:0 6px 16px rgba(240,101,122,.35)';
+            bi.append(icon('graduation-cap', 'w-5 h-5'));
+            const bt = el('div', 'relative min-w-0 flex-1');
+            bt.append(el('div', 'text-[13px] font-black text-slate-100 leading-snug', 'مرشحات المرحلة الثالثة'));
+            const tags = el('div', 'flex flex-wrap gap-1.5 mt-1.5');
+            ['السادس الوزاري', 'التمهيدي'].forEach(x => {
+              const tg = el('span', 'inline-flex items-center gap-1 rounded-full text-[10.5px] font-extrabold');
+              tg.style.cssText = 'padding:2px 9px;color:#fcd34d;background:rgba(245,184,74,.12);border:1px solid rgba(245,184,74,.35)';
+              tg.append(icon('star', 'w-3 h-3'), el('span', '', x));
+              tags.append(tg);
+            });
+            bt.append(tags);
+            bin.append(glow, bi, bt);
+            ban.append(bin);
             body.append(ban);
           }
           if (!groups.length) { body.append(stateBox('inbox', CAND ? 'لا توجد مرشحات لهذا القسم بعد.' : 'لا توجد ملازم في هذه المرحلة بعد.')); icons(); return; }
