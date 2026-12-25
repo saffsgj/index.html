@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-25-3';
+    window.APP_BUILD = '2026-12-25-5';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -2351,8 +2351,12 @@
       const db = getDb(); if (!db || !id) return false;
       const key = c.cat.id + '/' + c.dept.id + '/' + c.stage.id + '/' + id;
       if (ipending[key]) return false;
-      const job = db.ref('lib/itemStats/' + key).transaction(v => (typeof v === 'number' && v >= 0 ? v : 0) + 1)
-        .catch(e => console.warn('lib itemStats:', e && e.code));
+      /* زيادة العداد في القاعدة مباشرة (رسالة واحدة تُرسل فوراً، فتُحفظ حتى لو انتقل التطبيق إلى الملف بسرعة) */
+      const r = db.ref('lib/itemStats/' + key);
+      let inc = null;
+      try { inc = firebase.database.ServerValue.increment(1); } catch (e) {}
+      const job = (inc ? r.set(inc) : r.transaction(v => (typeof v === 'number' && v >= 0 ? v : 0) + 1))
+        .catch(e => { console.warn('lib itemStats:', e && e.code); if (inc) return r.transaction(v => (typeof v === 'number' && v >= 0 ? v : 0) + 1).catch(() => {}); });
       ipending[key] = job;
       const done = () => { delete ipending[key]; };
       job.then(done, done);
@@ -2460,6 +2464,12 @@
     function subjectFiles(s) {
       return toList(s && s.files).filter(f => f && f.title && safeUrl(f.url));
     }
+    /* مفتاح عداد تحميل ملف داخل مادة: رقم الملف نفسه (مثل الكتب)، والمفتاح القديم يُجمع معه حتى لا يضيع أي عدد */
+    function fileStatId(s, f) { return /^-[\w-]{15,}$/.test(String(f.id)) ? f.id : s.id + '_' + f.id; }
+    function fileViews(st, s, f) {
+      const a = fileStatId(s, f), b = s.id + '_' + f.id;
+      return Math.max(0, +(st && st[a]) || 0) + (a !== b ? Math.max(0, +(st && st[b]) || 0) : 0);
+    }
 
     /* عدد الملازم المتوفرة في كل مرحلة (يُحسب من البيانات) */
     function hCountText(n) {
@@ -2560,13 +2570,13 @@
           body.innerHTML = '';
           const all = toList(v);
           const groups = all.filter(x => isSubject(x) && x.title)
-            .map(s => ({ id: s.id, name: String(s.title), files: subjectFiles(s).map(f => Object.assign({}, f, { id: s.id + '_' + f.id })) }))
+            .map(s => ({ id: s.id, name: String(s.title), files: subjectFiles(s).map(f => Object.assign({}, f, { id: fileStatId(s, f), views: fileViews(st, s, f) })) }))
             .filter(g => g.files.length);
           const loose = all.filter(x => !isSubject(x) && x.title && safeUrl(x.url));
           if (c.legacy && !loose.some(x => x.url === c.legacy) && !groups.some(g => g.files.some(f => f.url === c.legacy)))
             loose.unshift({ id: 'link_' + c.dept.id, title: 'رابط المرشحات', url: c.legacy, desc: c.dept.name });
           if (loose.length) groups.push({ id: '__other', name: groups.length ? 'ملفات أخرى' : 'الملفات', files: loose });
-          groups.forEach(g => g.files.forEach(x => { x.views = Math.max(0, +(st && st[x.id]) || 0); }));
+          groups.forEach(g => g.files.forEach(x => { if (x.views == null) x.views = Math.max(0, +(st && st[x.id]) || 0); }));
           const total = groups.reduce((n, g) => n + g.files.length, 0);
 
           if (CAND) {
@@ -2591,17 +2601,19 @@
 
           /* شريط الفلاتر */
           const chipsBar = el('div', 'grid gap-2 mb-3');
-          chipsBar.style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))';
+          chipsBar.style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))';
           const chipEls = {};
           function mkChip(id, name, n) {
             const b = el('button', '');
             b.type = 'button';
-            b.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:8px 6px;border-radius:16px;text-align:center';
-            const t = el('span', 'text-[12.5px] font-extrabold leading-tight lib-clamp2', name);
+            b.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:60px;padding:7px 4px;border-radius:15px;text-align:center';
+            const t = el('span', 'text-[12px] font-extrabold leading-tight lib-clamp2', name);
             t.style.wordBreak = 'break-word';
-            const k = el('span', 'text-[10.5px] font-bold', CAND ? (n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n + (n <= 10 ? ' ملفات' : ' ملف')) : (n === 1 ? 'ملزمة واحدة' : n === 2 ? 'ملزمتان' : n + (n <= 10 ? ' ملازم' : ' ملزمة')));
+            const k = el('span', 'inline-flex items-center justify-center rounded-full text-[11px] font-black', String(n));   /* العدد رقماً (0-9) */
+            k.style.cssText = 'min-width:22px;height:18px;padding:0 6px;direction:ltr';
             b.append(t, k);
-            b.onclick = () => { if (sel === id) return; sel = id; c.filter = id; inp && (inp.value = ''); paint(); };
+            /* الضغط على مادة يعرض ملفاتها فقط، والضغط عليها مرة ثانية يرجع لعرض كل الملفات */
+            b.onclick = () => { sel = sel === id ? '__all' : id; c.filter = sel; inp && (inp.value = ''); paint(); };
             chipEls[id] = { b, k };
             chipsBar.append(b);
           }
@@ -2612,13 +2624,12 @@
               o.b.style.borderColor = on ? 'transparent' : '';
               o.b.style.boxShadow = on ? '0 6px 16px ' + acc[1] + '55' : '';
               o.b.className = 'border transition-all active:scale-95 ' + (on ? 'text-slate-950' : 'bg-slate-900 border-slate-700/70 text-slate-200');
-              o.k.style.opacity = on ? '.8' : '.65';
+              o.k.style.background = on ? 'rgba(2,6,23,.25)' : 'rgba(148,163,184,.16)';
             });
           }
           if (groups.length > 1) {
-            mkChip('__all', 'الكل', total);
             groups.forEach(g => mkChip(g.id, g.name, g.files.length));
-            body.append(el('p', 'text-[11px] text-slate-400 mb-1.5 font-semibold', CAND ? 'اختر المادة لعرض مرشحاتها' : 'اختر المادة لعرض ملازمها'), chipsBar);
+            body.append(el('p', 'text-[11px] text-slate-400 mb-1.5 font-semibold', CAND ? 'اضغط على المادة لعرض مرشحاتها فقط' : 'اضغط على المادة لعرض ملازمها فقط'), chipsBar);
           }
 
           let inp = null;
@@ -2678,9 +2689,8 @@
           if (cur() !== c) return;
           body.innerHTML = '';
           const s = v && v[c.subject.id];
-          const files = subjectFiles(s).map(f => Object.assign({}, f, { id: c.subject.id + '_' + f.id }));
+          const files = subjectFiles(s).map(f => Object.assign({}, f, { id: fileStatId(Object.assign({ id: c.subject.id }, s), f), views: fileViews(st, Object.assign({ id: c.subject.id }, s), f) }));
           if (!files.length) { body.append(stateBox('inbox', 'لا توجد ملفات في هذه المادة بعد.')); icons(); return; }
-          files.forEach(x => { x.views = Math.max(0, +(st && st[x.id]) || 0); });
           const head = el('div', 'flex items-center justify-between mb-3');
           head.append(el('span', 'text-xs font-bold text-slate-300 truncate', c.subject.name),
             el('span', 'shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700/50 ' + c.cat.tc, files.length + ' ملف'));
