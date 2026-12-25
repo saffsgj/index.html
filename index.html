@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-25-2';
+    window.APP_BUILD = '2026-12-25-3';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -2348,14 +2348,15 @@
     /* ---------- عدّاد تحميل الملفات: lib/itemStats/{cat}/{dept}/{stage}/{itemId} = رقم ---------- */
     const ipending = {};
     function hitItem(c, id) {
-      const db = getDb(); if (!db || !id) return;
+      const db = getDb(); if (!db || !id) return false;
       const key = c.cat.id + '/' + c.dept.id + '/' + c.stage.id + '/' + id;
-      if (ipending[key]) return;
+      if (ipending[key]) return false;
       const job = db.ref('lib/itemStats/' + key).transaction(v => (typeof v === 'number' && v >= 0 ? v : 0) + 1)
         .catch(e => console.warn('lib itemStats:', e && e.code));
       ipending[key] = job;
       const done = () => { delete ipending[key]; };
       job.then(done, done);
+      return true;
     }
     function loadItemStats(c) {
       const db = getDb(); if (!db) return Promise.resolve({});
@@ -2366,12 +2367,21 @@
       }));
     }
 
+    function dlText(n) {
+      n = +n || 0;
+      const f = n.toLocaleString('ar-EG');
+      if (n === 0) return '٠ تحميل';
+      if (n === 1) return 'تحميل واحد';
+      if (n === 2) return 'تحميلان';
+      if (n <= 10) return f + ' تحميلات';
+      return f + ' تحميل';
+    }
     function itemCard(it, i, k, st, c) {
       const href = safeUrl(it.url), views = (st && st.views) || 0, rank = (st && st.rank) || 0;
       const a = el(href ? 'a' : 'div', 'lib-in relative flex items-center gap-3 py-2.5 pl-3 pr-4 rounded-2xl bg-slate-900 border shadow-lg overflow-hidden ' + (rank === 1 ? 'border-amber-500/40' : 'border-slate-800') + (href ? ' active:scale-[0.985] transition-all' : ' opacity-60'));
       a.style.animationDelay = Math.min(i, 10) * 45 + 'ms';
       a.dataset.t = String(it.title).toLowerCase();
-      if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', () => hitItem(c, it.id)); }
+      if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.addEventListener('click', () => { if (hitItem(c, it.id) && cntEl) { cnt++; cntEl.textContent = dlText(cnt); } }); }
       a.append(el('div', 'absolute inset-y-2 right-0 w-[3px] rounded-l-full bg-gradient-to-b opacity-80 ' + k.grad));
       const thumb = el('div', 'shrink-0 w-11 h-14 rounded-lg overflow-hidden bg-gradient-to-tr p-[1.5px] shadow-md ' + k.grad + ' ' + (k.shadow || ''));
       const fb = () => { thumb.innerHTML = ''; const f = el('div', 'w-full h-full rounded-[7px] bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center ' + k.tc); f.append(icon(k.icon, 'w-5 h-5')); thumb.append(f); icons(); };
@@ -2385,12 +2395,17 @@
       const t = el('div', 'min-w-0 flex-1');
       t.append(el('div', 'text-[13.5px] font-extrabold text-slate-100 leading-snug lib-clamp2', it.title));
       if (it.desc) t.append(el('div', 'text-[11px] text-slate-400 mt-0.5 leading-5 lib-clamp2', it.desc));
-      if (views > 0) {
+      /* عدد التحميلات على كل بطاقة (مشترك بين كل الطلاب، يُحسب من عدد الضغطات): lib/itemStats/... */
+      let cnt = views, cntEl = null;
+      if (href) {
         const meta = el('div', 'flex items-center gap-1.5 mt-1.5 flex-wrap');
         const medal = rank === 1 ? 'bg-amber-500/15 border-amber-500/50 text-amber-300' : rank === 2 ? 'bg-slate-300/10 border-slate-300/40 text-slate-200' : rank === 3 ? 'bg-orange-500/15 border-orange-500/40 text-orange-300' : 'bg-slate-800/80 border-slate-700/50 text-slate-300';
         const chip = el('span', 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-bold ' + medal);
         chip.title = 'عدد مرات التحميل';
-        chip.append(icon(rank === 1 ? 'flame' : 'download', 'w-3 h-3'), el('span', '', rank === 1 ? 'الأكثر تحميلاً · ' + views.toLocaleString('ar-EG') : views.toLocaleString('ar-EG')));
+        cntEl = el('span', '', dlText(views));
+        chip.append(icon(rank === 1 ? 'flame' : 'download', 'w-3 h-3'));
+        if (rank === 1 && views > 0) chip.append(el('span', '', 'الأكثر تحميلاً ·'));
+        chip.append(cntEl);
         meta.append(chip); t.append(meta);
       }
       const go = el('div', 'shrink-0 w-8 h-8 rounded-full bg-slate-800/80 border border-slate-700/50 flex items-center justify-center ' + (href ? k.tc : 'text-slate-500'));
@@ -2575,16 +2590,18 @@
           body.append(head);
 
           /* شريط الفلاتر */
-          const chipsBar = el('div', 'flex gap-2 overflow-x-auto pb-2 mb-2');
-          chipsBar.style.cssText = 'scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:2px 4px 8px';
+          const chipsBar = el('div', 'grid gap-2 mb-3');
+          chipsBar.style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))';
           const chipEls = {};
           function mkChip(id, name, n) {
-            const b = el('button', 'shrink-0 inline-flex items-center gap-1.5 rounded-full border text-[12.5px] font-extrabold whitespace-nowrap transition-all active:scale-95');
-            b.type = 'button'; b.style.padding = '7px 13px';
-            const t = el('span', '', name), k = el('span', 'inline-flex items-center justify-center rounded-full text-[10.5px] font-black', String(n));
-            k.style.cssText = 'min-width:20px;height:20px;padding:0 6px';
+            const b = el('button', '');
+            b.type = 'button';
+            b.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:8px 6px;border-radius:16px;text-align:center';
+            const t = el('span', 'text-[12.5px] font-extrabold leading-tight lib-clamp2', name);
+            t.style.wordBreak = 'break-word';
+            const k = el('span', 'text-[10.5px] font-bold', CAND ? (n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n + (n <= 10 ? ' ملفات' : ' ملف')) : (n === 1 ? 'ملزمة واحدة' : n === 2 ? 'ملزمتان' : n + (n <= 10 ? ' ملازم' : ' ملزمة')));
             b.append(t, k);
-            b.onclick = () => { if (sel === id) return; sel = id; c.filter = id; inp && (inp.value = ''); paint(); b.scrollIntoView && b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); };
+            b.onclick = () => { if (sel === id) return; sel = id; c.filter = id; inp && (inp.value = ''); paint(); };
             chipEls[id] = { b, k };
             chipsBar.append(b);
           }
@@ -2594,8 +2611,8 @@
               o.b.style.background = on ? 'linear-gradient(135deg,' + acc[0] + ',' + acc[1] + ')' : '';
               o.b.style.borderColor = on ? 'transparent' : '';
               o.b.style.boxShadow = on ? '0 6px 16px ' + acc[1] + '55' : '';
-              o.b.className = 'shrink-0 inline-flex items-center gap-1.5 rounded-full border text-[12.5px] font-extrabold whitespace-nowrap transition-all active:scale-95 ' + (on ? 'text-slate-950' : 'bg-slate-900 border-slate-700/70 text-slate-300');
-              o.k.style.background = on ? 'rgba(2,6,23,.22)' : 'rgba(148,163,184,.14)';
+              o.b.className = 'border transition-all active:scale-95 ' + (on ? 'text-slate-950' : 'bg-slate-900 border-slate-700/70 text-slate-200');
+              o.k.style.opacity = on ? '.8' : '.65';
             });
           }
           if (groups.length > 1) {
