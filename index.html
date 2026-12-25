@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-24-17';
+    window.APP_BUILD = '2026-12-25-1';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -2181,6 +2181,7 @@
       const t = el('div', 'min-w-0 flex-1');
       t.append(el('div', 'text-sm font-extrabold text-slate-100 leading-snug', o.title));
       if (o.sub) t.append(el('div', 'text-[11px] text-slate-400 mt-0.5', o.sub));
+      if (o.extra) t.append(o.extra);
       b.append(ic, t);
       if (o.views != null) {
         const medal = o.rank === 1 ? 'bg-amber-500/15 border-amber-500/50 text-amber-300' : o.rank === 2 ? 'bg-slate-300/10 border-slate-300/40 text-slate-200' : o.rank === 3 ? 'bg-orange-500/15 border-orange-500/40 text-orange-300' : 'bg-slate-800/80 border-slate-700/50 text-slate-300';
@@ -2258,7 +2259,7 @@
           el('h3', 'z-10 text-sm font-extrabold text-slate-100 text-center leading-snug', k.name),
           el('span', 'z-10 text-[10px] text-slate-400 font-semibold text-center', k.hint),
           el('span', 'z-10 text-[10px] font-bold ' + k.tc, 'اضغط للدخول'));
-        b.onclick = () => { const go = () => push({ step: 'branch', cat: k }); if (k.id === 'handouts') openHand(go); else go(); };
+        b.onclick = () => { const go = () => push({ step: 'branch', cat: k }); if (GATED[k.id]) openHand(go, k.id); else go(); };
         grid.append(b);
       });
       body.append(intro, grid);
@@ -2319,15 +2320,18 @@
           list.forEach(d => { d.views = Math.max(0, +(st && st[d.id]) || 0); });
           list.sort((a, b) => b.views - a.views);      /* من الأعلى زيارة إلى الأقل (والتساوي يبقى بترتيب ord) */
           if (list.length > 1) body.append(el('p', 'text-[11px] text-slate-400 mb-3 font-semibold', 'الأقسام مرتبة حسب الأكثر زيارة'));
-          const LINK_CAT = (c.cat.id === 'candidates' || c.cat.id === 'exams');   /* المرشحات والوزارية: القسم يفتح رابطاً خارجياً مباشرة */
+          const LINK_CAT = c.cat.id === 'exams';   /* الوزارية: القسم يفتح رابطاً خارجياً مباشرة */
+          const CAND = c.cat.id === 'candidates';   /* المرشحات: فرع ← قسم ← الملفات مباشرة (السادس المهني، بدون اختيار مرحلة) */
           list.forEach((d, i) => {
             const href = LINK_CAT ? safeUrl(d.url) : null;
             body.append(row({ k: c.cat, icon: 'folder-open', title: d.name,
-              sub: LINK_CAT ? (href ? 'اضغط لفتح الرابط' : 'لم يُضف الرابط بعد') : 'اضغط لاختيار المرحلة',
+              sub: LINK_CAT ? (href ? 'اضغط لفتح الرابط' : 'لم يُضف الرابط بعد') : CAND ? 'السادس المهني • اضغط لعرض المرشحات' : 'اضغط لاختيار المرحلة',
               views: d.views, rank: d.views > 0 && i < 3 ? i + 1 : 0,
               on: () => {
                 if (LINK_CAT) { if (!href) return; hitDept(c.cat.id, c.branch.id, d.id); window.open(href, '_blank', 'noopener,noreferrer'); return; }
-                hitDept(c.cat.id, c.branch.id, d.id); push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } });
+                hitDept(c.cat.id, c.branch.id, d.id);
+                if (CAND) { push({ step: 'subjects', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name }, stage: LIB_STAGES[2], legacy: safeUrl(d.url) }); return; }
+                push({ step: 'stage', cat: c.cat, branch: c.branch, dept: { id: d.id, name: d.name } });
               } }, i));
           });
           icons();
@@ -2433,16 +2437,54 @@
        قفل الانستغرام: ثابت في الكود (IG_USER و IG_IMAGE أدناه)، ويظهر من جديد كل يومين.
        ===================================================================== */
     const isHand = c => !!(c && c.cat && c.cat.id === 'handouts');
+    /* قفل الانستغرام يشمل: الكتب والملازم والمرشحات */
+    const GATED = { books: 1, handouts: 1, candidates: 1 };
+    const GATE_WHAT = { books: 'الكتب', handouts: 'الملازم', candidates: 'المرشحات' };
+    const isGated = c => !!(c && c.cat && GATED[c.cat.id]);
     const isSubject = x => !!(x && (x.kind === 'subject' || (x.files && typeof x.files === 'object')));
     function subjectFiles(s) {
       return toList(s && s.files).filter(f => f && f.title && safeUrl(f.url));
     }
 
+    /* عدد الملازم المتوفرة في كل مرحلة (يُحسب من البيانات) */
+    function hCountText(n) {
+      const f = x => (+x).toLocaleString('ar-EG');
+      if (!n) return 'غير متوفر';
+      if (n === 1) return 'ملزمة واحدة';
+      if (n === 2) return 'ملزمتان';
+      if (n <= 10) return f(n) + ' ملازم';
+      return f(n) + ' ملزمة';
+    }
+    function hCountChip() {
+      const ch = el('span', 'inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full border text-[10.5px] font-bold bg-slate-800/70 border-slate-700/50 text-slate-400');
+      ch.append(icon('files', 'w-3 h-3'), el('span', '', 'جارِ العد…'));
+      ch.style.opacity = '.7';
+      return ch;
+    }
+    function hFillCount(ch, n, subs) {
+      ch.innerHTML = '';
+      ch.style.opacity = '1';
+      ch.className = 'inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full border text-[10.5px] font-bold ' + (n ? 'bg-amber-500/10 border-amber-500/40 text-amber-300' : 'bg-slate-800/70 border-slate-700/50 text-slate-500');
+      ch.append(icon(n ? 'files' : 'circle-slash', 'w-3 h-3'), el('span', '', hCountText(n) + (n && subs ? ' • ' + subs.toLocaleString('ar-EG') + (subs === 1 ? ' مادة' : ' مواد') : '')));
+      icons();
+    }
     function vStageHand(c) {
       body.append(el('p', 'text-[11px] text-slate-400 mb-3 font-semibold', 'اختر مرحلتك الدراسية'));
+      const chips = {};
+      LIB_STAGES.forEach(s => { chips[s.id] = hCountChip(); });
+      const dp = 'lib/items/' + c.cat.id + '/' + c.dept.id;
+      load(dp).then(v => {
+        if (cur() !== c) return;
+        LIB_STAGES.forEach(s => {
+          const all = toList(v && v[s.id]);
+          let n = 0, subs = 0;
+          all.forEach(x => { if (isSubject(x)) { const k = subjectFiles(x).length; if (k) { n += k; subs++; } } else if (x.title && safeUrl(x.url)) n++; });
+          hFillCount(chips[s.id], n, subs);
+        });
+      }).catch(() => { LIB_STAGES.forEach(s => chips[s.id].remove()); });
       LIB_STAGES.forEach((s, i) => {
         const go = () => push({ step: 'subjects', cat: c.cat, branch: c.branch, dept: c.dept, stage: s });
-        if (s.id !== 's3') { body.append(row({ k: c.cat, num: s.num, title: s.name, sub: c.dept.name, on: go }, i)); return; }
+        if (s.id !== 's3') { body.append(row({ k: c.cat, num: s.num, title: s.name, sub: c.dept.name, extra: chips[s.id], on: go }, i)); return; }
         /* المرحلة الثالثة (السادس): بطاقة مميزة */
         const b = el('button', 'lib-in relative w-full mt-1 rounded-3xl p-[2px] shadow-2xl active:scale-[0.985] transition-all text-right overflow-hidden');
         b.type = 'button';
@@ -2458,7 +2500,7 @@
         const badge = el('span', 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black text-white mb-1');
         badge.style.background = 'linear-gradient(90deg,#f5b84a,#f0657a)';
         badge.append(icon('star', 'w-3 h-3'), el('span', '', 'مرحلة السادس • الوزاري'));
-        t.append(badge, el('div', 'text-[15px] font-black text-slate-100 leading-snug', s.name), el('div', 'text-[11px] text-slate-400 mt-0.5', c.dept.name));
+        t.append(badge, el('div', 'text-[15px] font-black text-slate-100 leading-snug', s.name), el('div', 'text-[11px] text-slate-400 mt-0.5', c.dept.name), chips[s.id]);
         inner.append(glow, ic, t, icon('chevron-left', 'relative w-5 h-5 text-slate-400 shrink-0'));
         b.append(inner);
         b.onclick = go;
@@ -2489,34 +2531,122 @@
       return inp;
     }
 
+    /* ---------- صفحة الملفات مع فلاتر المواد (الملازم والمرشحات) ----------
+       الفلاتر = أسماء المواد التي تُضاف من لوحة التحكم، وكل مادة فيها ملف أو أكثر. */
+    const ACC = { handouts: ['#fbbf24', '#f97316'], candidates: ['#34d399', '#14b8a6'], books: ['#38bdf8', '#6366f1'] };
     function vSubjects(c) {
       const p = 'lib/items/' + c.cat.id + '/' + c.dept.id + '/' + c.stage.id;
+      const CAND = c.cat.id === 'candidates';
+      const acc = ACC[c.cat.id] || ACC.handouts;
       const go = () => {
         body.innerHTML = ''; body.append(skeleton(5));
         Promise.all([load(p), loadItemStats(c)]).then(([v, st]) => {
           if (cur() !== c) return;
           body.innerHTML = '';
           const all = toList(v);
-          const subs = all.filter(x => isSubject(x) && x.title);
-          const loose = all.filter(x => !isSubject(x) && x.title && x.url);
-          if (!subs.length && !loose.length) { body.append(stateBox('inbox', 'لا توجد مواد في هذه المرحلة بعد.')); icons(); return; }
-          const head = el('div', 'flex items-center justify-between mb-3');
-          head.append(el('span', 'text-xs font-bold text-slate-300', 'المواد • ' + c.stage.name),
-            el('span', 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700/50 ' + c.cat.tc, subs.length + ' مادة'));
-          body.append(head);
-          const wrap = el('div', 'space-y-2.5'), wrap2 = el('div', 'space-y-2.5');
-          if (subs.length + loose.length > 6) body.append(searchBox([wrap, wrap2]));
-          subs.forEach((s, i) => {
-            const files = subjectFiles(s);
-            wrap.append(subjectRow(s, i, c.cat, files.length, () => push({ step: 'files', cat: c.cat, branch: c.branch, dept: c.dept, stage: c.stage, subject: { id: s.id, name: s.title } })));
-          });
-          body.append(wrap);
-          if (loose.length) {
-            loose.forEach(x => { x.views = Math.max(0, +(st && st[x.id]) || 0); });
-            body.append(el('p', 'text-xs font-bold text-slate-300 mt-5 mb-2.5', 'ملفات أخرى'));
-            loose.forEach((it, i) => wrap2.append(itemCard(it, i, c.cat, { views: it.views, rank: 0 }, c)));
-            body.append(wrap2);
+          const groups = all.filter(x => isSubject(x) && x.title)
+            .map(s => ({ id: s.id, name: String(s.title), files: subjectFiles(s).map(f => Object.assign({}, f, { id: s.id + '_' + f.id })) }))
+            .filter(g => g.files.length);
+          const loose = all.filter(x => !isSubject(x) && x.title && safeUrl(x.url));
+          if (c.legacy && !loose.some(x => x.url === c.legacy) && !groups.some(g => g.files.some(f => f.url === c.legacy)))
+            loose.unshift({ id: 'link_' + c.dept.id, title: 'رابط المرشحات', url: c.legacy, desc: c.dept.name });
+          if (loose.length) groups.push({ id: '__other', name: groups.length ? 'ملفات أخرى' : 'الملفات', files: loose });
+          groups.forEach(g => g.files.forEach(x => { x.views = Math.max(0, +(st && st[x.id]) || 0); }));
+          const total = groups.reduce((n, g) => n + g.files.length, 0);
+
+          if (CAND) {
+            const ban = el('div', 'lib-in relative overflow-hidden flex items-center gap-3 p-3.5 mb-3 rounded-2xl text-right');
+            ban.style.cssText = 'background:linear-gradient(135deg,rgba(245,184,74,.14),rgba(240,101,122,.12) 60%,rgba(139,92,246,.12));border:1px solid rgba(245,184,74,.35)';
+            const bi = el('div', 'shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-white shadow-lg');
+            bi.style.background = 'linear-gradient(135deg,#f5b84a,#f0657a)';
+            bi.append(icon('star', 'w-5 h-5'));
+            const bt = el('div', 'min-w-0 flex-1');
+            bt.append(el('div', 'text-[13.5px] font-black text-slate-100', 'مرشحات المرحلة الثالثة'),
+              el('div', 'text-[11px] font-bold mt-0.5 text-amber-300', 'السادس المهني • ' + c.dept.name));
+            ban.append(bi, bt);
+            body.append(ban);
           }
+          if (!groups.length) { body.append(stateBox('inbox', CAND ? 'لا توجد مرشحات لهذا القسم بعد.' : 'لا توجد ملازم في هذه المرحلة بعد.')); icons(); return; }
+
+          let sel = groups.some(g => g.id === c.filter) ? c.filter : '__all';
+          const head = el('div', 'flex items-center justify-between mb-2.5');
+          head.append(el('span', 'text-xs font-bold text-slate-300 truncate', CAND ? 'قسم ' + c.dept.name : c.stage.name),
+            el('span', 'shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700/50 ' + c.cat.tc, total + ' ملف'));
+          body.append(head);
+
+          /* شريط الفلاتر */
+          const chipsBar = el('div', 'flex gap-2 overflow-x-auto pb-2 mb-2');
+          chipsBar.style.cssText = 'scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:2px 4px 8px';
+          const chipEls = {};
+          function mkChip(id, name, n) {
+            const b = el('button', 'shrink-0 inline-flex items-center gap-1.5 rounded-full border text-[12.5px] font-extrabold whitespace-nowrap transition-all active:scale-95');
+            b.type = 'button'; b.style.padding = '7px 13px';
+            const t = el('span', '', name), k = el('span', 'inline-flex items-center justify-center rounded-full text-[10.5px] font-black', String(n));
+            k.style.cssText = 'min-width:20px;height:20px;padding:0 6px';
+            b.append(t, k);
+            b.onclick = () => { if (sel === id) return; sel = id; c.filter = id; inp && (inp.value = ''); paint(); b.scrollIntoView && b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); };
+            chipEls[id] = { b, k };
+            chipsBar.append(b);
+          }
+          function paintChips() {
+            Object.keys(chipEls).forEach(id => {
+              const o = chipEls[id], on = id === sel;
+              o.b.style.background = on ? 'linear-gradient(135deg,' + acc[0] + ',' + acc[1] + ')' : '';
+              o.b.style.borderColor = on ? 'transparent' : '';
+              o.b.style.boxShadow = on ? '0 6px 16px ' + acc[1] + '55' : '';
+              o.b.className = 'shrink-0 inline-flex items-center gap-1.5 rounded-full border text-[12.5px] font-extrabold whitespace-nowrap transition-all active:scale-95 ' + (on ? 'text-slate-950' : 'bg-slate-900 border-slate-700/70 text-slate-300');
+              o.k.style.background = on ? 'rgba(2,6,23,.22)' : 'rgba(148,163,184,.14)';
+            });
+          }
+          if (groups.length > 1) {
+            mkChip('__all', 'الكل', total);
+            groups.forEach(g => mkChip(g.id, g.name, g.files.length));
+            body.append(el('p', 'text-[11px] text-slate-400 mb-1.5 font-semibold', CAND ? 'اختر المادة لعرض مرشحاتها' : 'اختر المادة لعرض ملازمها'), chipsBar);
+          }
+
+          let inp = null;
+          if (total > 8) {
+            inp = el('input', 'w-full mb-3 rounded-2xl bg-slate-800/70 border border-slate-700/60 text-slate-100 placeholder-slate-500 px-4 py-2.5 text-base outline-none focus:border-amber-500/60');
+            inp.type = 'search'; inp.placeholder = 'ابحث بالاسم…'; inp.autocomplete = 'off'; inp.setAttribute('enterkeyhint', 'search');
+            inp.oninput = () => paint();
+            body.append(inp);
+          }
+          const listWrap = el('div', '');
+          body.append(listWrap);
+
+          function paint() {
+            paintChips();
+            listWrap.innerHTML = '';
+            const q = inp ? inp.value.trim().toLowerCase() : '';
+            const shown = sel === '__all' ? groups : groups.filter(g => g.id === sel);
+            const multi = sel === '__all' && groups.length > 1;
+            let any = 0;
+            shown.forEach(g => {
+              let files = q ? g.files.filter(f => String(f.title).toLowerCase().includes(q) || String(f.desc || '').toLowerCase().includes(q)) : g.files;
+              if (!files.length) return;
+              const cap = multi && !q && files.length > 3 ? 3 : files.length;
+              if (multi) {
+                const h = el('div', 'flex items-center gap-2 mb-2 ' + (any ? 'mt-5' : 'mt-1'));
+                const dot = el('span', 'shrink-0 w-1.5 h-4 rounded-full');
+                dot.style.background = 'linear-gradient(' + acc[0] + ',' + acc[1] + ')';
+                h.append(dot, el('span', 'text-[13px] font-extrabold text-slate-100 truncate', g.name), el('span', 'shrink-0 text-[11px] font-bold text-slate-500', '(' + g.files.length + ')'));
+                listWrap.append(h);
+              }
+              const w = el('div', 'space-y-2.5');
+              files.slice(0, cap).forEach((it, i) => w.append(itemCard(it, i, c.cat, { views: it.views, rank: 0 }, c)));
+              listWrap.append(w);
+              if (cap < files.length) {
+                const more = el('button', 'mt-2 w-full py-2 rounded-xl border border-dashed border-slate-700 text-[12px] font-bold ' + c.cat.tc, 'عرض كل ملفات ' + g.name + ' (' + files.length + ')');
+                more.type = 'button';
+                more.onclick = () => { if (chipEls[g.id]) chipEls[g.id].b.click(); };
+                listWrap.append(more);
+              }
+              any++;
+            });
+            if (!any) listWrap.append(stateBox('search-x', 'لا توجد نتائج مطابقة.'));
+            icons();
+          }
+          paint();
           icons();
         }).catch(e => { if (cur() !== c) return; body.innerHTML = ''; body.append(fail(e, () => { delete cache[p]; go(); })); icons(); });
       };
@@ -2638,7 +2768,7 @@
       const m = ov.firstChild; if (m) m.style.transform = 'scale(.94)';
       setTimeout(() => ov.remove(), 260);
     }
-    function gateModal(cfg, onOk, onCancel) {
+    function gateModal(cfg, onOk, onCancel, what) {
       if (gateModalEl) gateModalEl.remove();
       const L = igLinks(cfg.username);
       const need = cfg.minAway * 1000;
@@ -2658,7 +2788,7 @@
       ring.append(img);
       const name = el('div', 'mt-3 text-[15px] font-extrabold text-slate-100', '@' + cfg.username);
       name.dir = 'ltr';
-      const line = el('p', 'mt-1.5 text-[12.5px] text-slate-400 leading-6', cfg.msg || 'تابع الحساب على انستغرام لتفتح الملازم');
+      const line = el('p', 'mt-1.5 text-[12.5px] text-slate-400 leading-6', cfg.msg || ('تابع الحساب على انستغرام لتفتح ' + (GATE_WHAT[what] || 'المكتبة')));
       const btn = el('a', 'mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-white text-sm font-extrabold active:scale-[0.98] transition select-none');
       btn.style.background = 'linear-gradient(90deg,#f58529,#dd2a7b 50%,#8134af)';
       btn.href = L.app; btn.rel = 'noopener noreferrer';
@@ -2718,10 +2848,10 @@
     }
 
     /* فتح الملازم: إن كانت مقفلة تظهر النافذة فوراً عند الضغط */
-    function openHand(go) {
+    function openHand(go, what) {
       const cfg = gateCfg || (loadGateCfg(), gateCfg);
       if (gateOpen(cfg)) return go();
-      gateModal(cfg, go);
+      gateModal(cfg, go, null, what || 'handouts');
     }
     /* لإعادة تجربة القفل على جهازك: افتح الموقع مع ?igreset في آخر الرابط */
     try {
@@ -2733,7 +2863,7 @@
 
     /* حماية إضافية: لو وصل الطالب لأي شاشة من الملازم وهي مقفلة (مثلاً بزر الرجوع) */
     function guard(c, renderer) {
-      if (!isHand(c) || c.step === 'root') return renderer(c);
+      if (!isGated(c) || c.step === 'root') return renderer(c);
       if (gateCfg && gateOpen(gateCfg)) return renderer(c);
       body.append(skeleton(3));
       loadGateCfg().then(cfg => {
@@ -2741,7 +2871,7 @@
         if (gateOpen(cfg)) { body.innerHTML = ''; renderer(c); icons(); return; }
         gateModal(cfg,
           () => { if (cur() !== c) return; body.innerHTML = ''; renderer(c); icons(); },
-          () => { path = [{ step: 'root' }]; render(); });
+          () => { path = [{ step: 'root' }]; render(); }, c.cat.id);
       });
     }
 
@@ -2757,7 +2887,7 @@
       body.innerHTML = ''; body.scrollTop = 0;
       bar.classList.toggle('hidden', c.step === 'root');
       if (c.step !== 'root') {
-        titleEl.textContent = TITLES[c.step] || (c.subject && c.subject.name) || c.cat.name;
+        titleEl.textContent = (c.step === 'subjects' ? c.cat.name : TITLES[c.step]) || (c.subject && c.subject.name) || c.cat.name;
         renderCrumbs(c);
       }
       guard(c, ({ root: vRoot, branch: vBranch, dept: vDept, stage: vStage, items: vItems, subjects: vSubjects, files: vFiles })[c.step]);
@@ -4191,27 +4321,172 @@
       document.body.appendChild(c);
       var ctx = c.getContext('2d'); if (!ctx) return;
       var W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), flakes = [], last = 0, run = true;
-      function size() { W = window.innerWidth; H = window.innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+      /* ----- الثلج المتجمّع فوق الشريط السفلي -----
+         يتجمع ببطء، ويُمسح بسحب الإصبع فوقه، أو بإمالة الهاتف يميناً ويساراً، أو بهزّه.
+         اللوحة لا تستقبل أي لمس (pointer-events:none)، فلا تمنع الضغط على أزرار الشريط. */
+      var COL = 3, MAXH = 24, hs = [], puffs = [], navTop = -1, navOk = false, frame = 0, slideOff = 0, tilt = 0, lastShake = 0;
+      var nav = document.getElementById('bottom-nav');
+      function cols() {
+        var n = Math.ceil(W / COL) + 2, old = hs; hs = [];
+        for (var i = 0; i < n; i++) hs.push(old.length ? (old[Math.min(old.length - 1, Math.round(i * old.length / n))] || 0) : 2 + Math.random() * 1.5);
+        if (window.__NY_SNOW_FILL) for (var j = 0; j < n; j++) hs[j] = Math.min(MAXH, window.__NY_SNOW_FILL * (0.75 + 0.25 * Math.sin(j * 0.35)) + Math.random() * 2);
+      }
+      function size() { W = window.innerWidth; H = window.innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); cols(); }
+      function readNav() {
+        if (!nav) { navOk = false; return; }
+        var r = nav.getBoundingClientRect();
+        navOk = r.height > 10 && r.top > H * 0.5 && r.top < H + 1;
+        navTop = r.top;
+      }
       function mk(top) { return { x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 0.8 + Math.random() * 2.2, s: 18 + Math.random() * 38, w: Math.random() * 6.28, d: 8 + Math.random() * 16, a: 0.35 + Math.random() * 0.5, g: Math.random() < 0.12 }; }
-      size();
+      function hAt(x) { var i = Math.round(x / COL); return hs[i < 0 ? 0 : i >= hs.length ? hs.length - 1 : i] || 0; }
+      function deposit(x, amt) {
+        var c0 = Math.round(x / COL);
+        for (var k = -4; k <= 4; k++) { var i = c0 + k; if (i < 0 || i >= hs.length) continue; hs[i] = Math.min(MAXH, hs[i] + amt * Math.exp(-k * k / 6)); }
+      }
+      function puff(x, y, n, vx) {
+        n = Math.min(n, 300 - puffs.length);
+        for (var i = 0; i < n; i++) puffs.push({ x: x + (Math.random() - 0.5) * 10, y: y + Math.random() * 4, vx: (vx || 0) * (0.3 + Math.random() * 0.5) + (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 110, l: 0, L: 0.55 + Math.random() * 0.55, r: 0.8 + Math.random() * 1.8 });
+      }
+      /* المسح بالإصبع */
+      function erase(x, y, vx) {
+        if (!navOk || y < navTop - MAXH - 20 || y > navTop + 22) return;
+        var R = 24, c0 = Math.round(x / COL), cr = Math.ceil(R / COL);
+        for (var k = -cr; k <= cr; k++) {
+          var i = c0 + k; if (i < 0 || i >= hs.length) continue;
+          var f = 1 - Math.abs(k * COL) / R; if (f <= 0) continue;
+          var rem = hs[i] * Math.min(1, f * 0.75);
+          if (rem > 0.05) { hs[i] -= rem; if (Math.random() < rem * 0.5) puff(i * COL, navTop - hs[i], 1 + (rem > 3 ? 1 : 0), vx); }
+        }
+      }
+      var lastPt = {};
+      function trace(id, x, y) {
+        var p = lastPt[id];
+        if (p) {
+          var dx = x - p.x, dy = y - p.y, n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 8));
+          for (var s = 1; s <= n; s++) erase(p.x + dx * s / n, p.y + dy * s / n, dx * 6);
+        } else erase(x, y, 0);
+        lastPt[id] = { x: x, y: y };
+      }
+      /* الايفون يحتاج إذناً لقراءة إمالة الهاتف، ويُطلب مرة واحدة عند أول لمس للثلج */
+      var asked = false;
+      function askMotion() {
+        if (asked) return; asked = true;
+        try {
+          if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(function () {});
+          if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().catch(function () {});
+        } catch (e) {}
+      }
+      function inBand(y) { return navOk && y >= navTop - MAXH - 20 && y <= navTop + 22; }
+      document.addEventListener('touchstart', function (e) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i]; lastPt[t.identifier] = null;
+          if (inBand(t.clientY)) { trace(t.identifier, t.clientX, t.clientY); askMotion(); }
+        }
+      }, { passive: true });
+      document.addEventListener('touchmove', function (e) {
+        for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; trace(t.identifier, t.clientX, t.clientY); }
+      }, { passive: true });
+      document.addEventListener('touchend', function (e) { for (var i = 0; i < e.changedTouches.length; i++) delete lastPt[e.changedTouches[i].identifier]; }, { passive: true });
+      document.addEventListener('mousemove', function (e) { if (e.buttons & 1) trace('m', e.clientX, e.clientY); else delete lastPt.m; }, { passive: true });
+      /* الإمالة: gamma موجبة عندما يميل الهاتف لليمين (في الايفون والاندرويد) */
+      window.addEventListener('deviceorientation', function (e) {
+        if (e.gamma == null) return;
+        var a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+        a = ((a % 360) + 360) % 360;
+        tilt = a === 90 ? e.beta : a === 270 ? -e.beta : a === 180 ? -e.gamma : e.gamma;
+      });
+      /* الهزّ */
+      window.addEventListener('devicemotion', function (e) {
+        var ac = e.acceleration, m = 0;
+        if (ac && ac.x != null) m = Math.abs(ac.x) + Math.abs(ac.y || 0) * 0.6;
+        var now = Date.now();
+        if (m > 15 && now - lastShake > 350 && navOk) {
+          lastShake = now;
+          for (var i = 0; i < hs.length; i++) { var rem = hs[i] * 0.45; hs[i] -= rem; if (rem > 1 && Math.random() < 0.25) puff(i * COL, navTop - hs[i], 1, (Math.random() - 0.5) * 300); }
+        }
+      });
+      size(); readNav();
       var N = Math.round(Math.min(55, Math.max(22, W * H / 14000)));
       for (var i = 0; i < N; i++) flakes.push(mk(false));
-      window.addEventListener('resize', size);
+      window.addEventListener('resize', function () { size(); readNav(); });
       document.addEventListener('visibilitychange', function () { run = document.visibilityState !== 'hidden'; if (run) { last = 0; requestAnimationFrame(tick); } });
       var light = function () { return document.documentElement.classList.contains('theme-light'); };
+      function physics(dt) {
+        /* انزلاق الثلج عند الإمالة */
+        var g = Math.abs(tilt);
+        if (g > 12) {
+          var dir = tilt > 0 ? 1 : -1, v = (Math.min(g, 60) - 12) * 9;
+          slideOff += v * dt;
+          while (slideOff >= COL) {
+            slideOff -= COL;
+            var n = hs.length;
+            if (dir > 0) { var out = hs[n - 1]; if (out > 1) puff(W - 2, navTop - out, Math.min(3, Math.round(out / 4)), 160); for (var i = n - 1; i > 0; i--) hs[i] = hs[i - 1]; hs[0] = 0; }
+            else { var out2 = hs[0]; if (out2 > 1) puff(2, navTop - out2, Math.min(3, Math.round(out2 / 4)), -160); for (var j = 0; j < n - 1; j++) hs[j] = hs[j + 1]; hs[n - 1] = 0; }
+          }
+          for (var q = 0; q < hs.length; q++) hs[q] *= 1 - 0.12 * dt;
+        } else slideOff = 0;
+        /* تنعيم الكومة حتى تبدو طبيعية */
+        for (var k = 0; k < hs.length - 1; k++) {
+          var d = hs[k] - hs[k + 1];
+          if (d > 1.6) { var m = (d - 1.6) * 0.3; hs[k] -= m; hs[k + 1] += m; }
+          else if (d < -1.6) { var m2 = (-d - 1.6) * 0.3; hs[k] += m2; hs[k + 1] -= m2; }
+        }
+      }
+      function drawDrift(lt) {
+        var mx = 0; for (var i = 0; i < hs.length; i++) if (hs[i] > mx) mx = hs[i];
+        if (mx < 0.4) return;
+        var base = navTop + 2;
+        ctx.save();
+        ctx.beginPath(); ctx.moveTo(-2, base);
+        var px = -2, py = base - hs[0];
+        ctx.lineTo(px, py);
+        for (var j = 1; j < hs.length; j++) {
+          var x = j * COL, y = base - hs[j];
+          ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); px = x; py = y;
+        }
+        ctx.lineTo(W + 2, py); ctx.lineTo(W + 2, base); ctx.closePath();
+        var gr = ctx.createLinearGradient(0, base - MAXH, 0, base);
+        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.7, lt ? '#eef4fb' : '#e6eef8'); gr.addColorStop(1, lt ? '#cfdcec' : '#b9c9de');
+        ctx.shadowColor = lt ? 'rgba(30,60,100,.25)' : 'rgba(0,0,0,.45)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = -1;
+        ctx.fillStyle = gr; ctx.fill();
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1; ctx.stroke();
+        /* لمعة خفيفة */
+        var t = Date.now() / 700;
+        for (var s = 0; s < 9; s++) {
+          var ci = Math.floor((s * 37 + Math.floor(t / 3) * 11) % hs.length);
+          if (hs[ci] < 3) continue;
+          ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t + s * 1.7));
+          ctx.fillStyle = s % 3 ? '#ffffff' : '#bfe3ff';
+          ctx.fillRect(ci * COL, base - hs[ci] * (0.35 + 0.4 * ((s * 0.37) % 1)), 1.4, 1.4);
+        }
+        ctx.restore();
+      }
       function tick(t) {
         if (!run) return;
         var dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t;
+        if (++frame % 15 === 1) readNav();
         ctx.clearRect(0, 0, W, H);
         var lt = light();
         for (var i = 0; i < flakes.length; i++) {
           var f = flakes[i];
           f.y += f.s * dt; f.w += dt * 0.9; f.x += Math.sin(f.w) * f.d * dt;
+          if (navOk && f.y + f.r >= navTop - hAt(f.x) && f.y < navTop + 30) { deposit(f.x, 1.1 + f.r * 0.5); flakes[i] = mk(true); continue; }
           if (f.y > H + 10) { flakes[i] = mk(true); continue; }
           if (f.x < -10) f.x = W + 10; else if (f.x > W + 10) f.x = -10;
           ctx.globalAlpha = f.a;
           ctx.fillStyle = f.g ? (lt ? '#d97706' : '#fcd34d') : (lt ? '#7fb3d9' : '#ffffff');
           ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (navOk) { physics(dt); drawDrift(lt); }
+        for (var p = puffs.length - 1; p >= 0; p--) {
+          var u = puffs[p]; u.l += dt;
+          if (u.l >= u.L) { puffs.splice(p, 1); continue; }
+          u.vy += 140 * dt; u.vx *= 0.97; u.x += u.vx * dt; u.y += u.vy * dt;
+          ctx.globalAlpha = 1 - u.l / u.L; ctx.fillStyle = lt ? '#9cc3e6' : '#ffffff';
+          ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 6.283); ctx.fill();
         }
         ctx.globalAlpha = 1;
         requestAnimationFrame(tick);
