@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-25-1';
+    window.APP_BUILD = '2026-12-25-2';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -4321,172 +4321,27 @@
       document.body.appendChild(c);
       var ctx = c.getContext('2d'); if (!ctx) return;
       var W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), flakes = [], last = 0, run = true;
-      /* ----- الثلج المتجمّع فوق الشريط السفلي -----
-         يتجمع ببطء، ويُمسح بسحب الإصبع فوقه، أو بإمالة الهاتف يميناً ويساراً، أو بهزّه.
-         اللوحة لا تستقبل أي لمس (pointer-events:none)، فلا تمنع الضغط على أزرار الشريط. */
-      var COL = 3, MAXH = 24, hs = [], puffs = [], navTop = -1, navOk = false, frame = 0, slideOff = 0, tilt = 0, lastShake = 0;
-      var nav = document.getElementById('bottom-nav');
-      function cols() {
-        var n = Math.ceil(W / COL) + 2, old = hs; hs = [];
-        for (var i = 0; i < n; i++) hs.push(old.length ? (old[Math.min(old.length - 1, Math.round(i * old.length / n))] || 0) : 2 + Math.random() * 1.5);
-        if (window.__NY_SNOW_FILL) for (var j = 0; j < n; j++) hs[j] = Math.min(MAXH, window.__NY_SNOW_FILL * (0.75 + 0.25 * Math.sin(j * 0.35)) + Math.random() * 2);
-      }
-      function size() { W = window.innerWidth; H = window.innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); cols(); }
-      function readNav() {
-        if (!nav) { navOk = false; return; }
-        var r = nav.getBoundingClientRect();
-        navOk = r.height > 10 && r.top > H * 0.5 && r.top < H + 1;
-        navTop = r.top;
-      }
+      function size() { W = window.innerWidth; H = window.innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
       function mk(top) { return { x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 0.8 + Math.random() * 2.2, s: 18 + Math.random() * 38, w: Math.random() * 6.28, d: 8 + Math.random() * 16, a: 0.35 + Math.random() * 0.5, g: Math.random() < 0.12 }; }
-      function hAt(x) { var i = Math.round(x / COL); return hs[i < 0 ? 0 : i >= hs.length ? hs.length - 1 : i] || 0; }
-      function deposit(x, amt) {
-        var c0 = Math.round(x / COL);
-        for (var k = -4; k <= 4; k++) { var i = c0 + k; if (i < 0 || i >= hs.length) continue; hs[i] = Math.min(MAXH, hs[i] + amt * Math.exp(-k * k / 6)); }
-      }
-      function puff(x, y, n, vx) {
-        n = Math.min(n, 300 - puffs.length);
-        for (var i = 0; i < n; i++) puffs.push({ x: x + (Math.random() - 0.5) * 10, y: y + Math.random() * 4, vx: (vx || 0) * (0.3 + Math.random() * 0.5) + (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 110, l: 0, L: 0.55 + Math.random() * 0.55, r: 0.8 + Math.random() * 1.8 });
-      }
-      /* المسح بالإصبع */
-      function erase(x, y, vx) {
-        if (!navOk || y < navTop - MAXH - 20 || y > navTop + 22) return;
-        var R = 24, c0 = Math.round(x / COL), cr = Math.ceil(R / COL);
-        for (var k = -cr; k <= cr; k++) {
-          var i = c0 + k; if (i < 0 || i >= hs.length) continue;
-          var f = 1 - Math.abs(k * COL) / R; if (f <= 0) continue;
-          var rem = hs[i] * Math.min(1, f * 0.75);
-          if (rem > 0.05) { hs[i] -= rem; if (Math.random() < rem * 0.5) puff(i * COL, navTop - hs[i], 1 + (rem > 3 ? 1 : 0), vx); }
-        }
-      }
-      var lastPt = {};
-      function trace(id, x, y) {
-        var p = lastPt[id];
-        if (p) {
-          var dx = x - p.x, dy = y - p.y, n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 8));
-          for (var s = 1; s <= n; s++) erase(p.x + dx * s / n, p.y + dy * s / n, dx * 6);
-        } else erase(x, y, 0);
-        lastPt[id] = { x: x, y: y };
-      }
-      /* الايفون يحتاج إذناً لقراءة إمالة الهاتف، ويُطلب مرة واحدة عند أول لمس للثلج */
-      var asked = false;
-      function askMotion() {
-        if (asked) return; asked = true;
-        try {
-          if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(function () {});
-          if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().catch(function () {});
-        } catch (e) {}
-      }
-      function inBand(y) { return navOk && y >= navTop - MAXH - 20 && y <= navTop + 22; }
-      document.addEventListener('touchstart', function (e) {
-        for (var i = 0; i < e.changedTouches.length; i++) {
-          var t = e.changedTouches[i]; lastPt[t.identifier] = null;
-          if (inBand(t.clientY)) { trace(t.identifier, t.clientX, t.clientY); askMotion(); }
-        }
-      }, { passive: true });
-      document.addEventListener('touchmove', function (e) {
-        for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; trace(t.identifier, t.clientX, t.clientY); }
-      }, { passive: true });
-      document.addEventListener('touchend', function (e) { for (var i = 0; i < e.changedTouches.length; i++) delete lastPt[e.changedTouches[i].identifier]; }, { passive: true });
-      document.addEventListener('mousemove', function (e) { if (e.buttons & 1) trace('m', e.clientX, e.clientY); else delete lastPt.m; }, { passive: true });
-      /* الإمالة: gamma موجبة عندما يميل الهاتف لليمين (في الايفون والاندرويد) */
-      window.addEventListener('deviceorientation', function (e) {
-        if (e.gamma == null) return;
-        var a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
-        a = ((a % 360) + 360) % 360;
-        tilt = a === 90 ? e.beta : a === 270 ? -e.beta : a === 180 ? -e.gamma : e.gamma;
-      });
-      /* الهزّ */
-      window.addEventListener('devicemotion', function (e) {
-        var ac = e.acceleration, m = 0;
-        if (ac && ac.x != null) m = Math.abs(ac.x) + Math.abs(ac.y || 0) * 0.6;
-        var now = Date.now();
-        if (m > 15 && now - lastShake > 350 && navOk) {
-          lastShake = now;
-          for (var i = 0; i < hs.length; i++) { var rem = hs[i] * 0.45; hs[i] -= rem; if (rem > 1 && Math.random() < 0.25) puff(i * COL, navTop - hs[i], 1, (Math.random() - 0.5) * 300); }
-        }
-      });
-      size(); readNav();
+      size();
       var N = Math.round(Math.min(55, Math.max(22, W * H / 14000)));
       for (var i = 0; i < N; i++) flakes.push(mk(false));
-      window.addEventListener('resize', function () { size(); readNav(); });
+      window.addEventListener('resize', size);
       document.addEventListener('visibilitychange', function () { run = document.visibilityState !== 'hidden'; if (run) { last = 0; requestAnimationFrame(tick); } });
       var light = function () { return document.documentElement.classList.contains('theme-light'); };
-      function physics(dt) {
-        /* انزلاق الثلج عند الإمالة */
-        var g = Math.abs(tilt);
-        if (g > 12) {
-          var dir = tilt > 0 ? 1 : -1, v = (Math.min(g, 60) - 12) * 9;
-          slideOff += v * dt;
-          while (slideOff >= COL) {
-            slideOff -= COL;
-            var n = hs.length;
-            if (dir > 0) { var out = hs[n - 1]; if (out > 1) puff(W - 2, navTop - out, Math.min(3, Math.round(out / 4)), 160); for (var i = n - 1; i > 0; i--) hs[i] = hs[i - 1]; hs[0] = 0; }
-            else { var out2 = hs[0]; if (out2 > 1) puff(2, navTop - out2, Math.min(3, Math.round(out2 / 4)), -160); for (var j = 0; j < n - 1; j++) hs[j] = hs[j + 1]; hs[n - 1] = 0; }
-          }
-          for (var q = 0; q < hs.length; q++) hs[q] *= 1 - 0.12 * dt;
-        } else slideOff = 0;
-        /* تنعيم الكومة حتى تبدو طبيعية */
-        for (var k = 0; k < hs.length - 1; k++) {
-          var d = hs[k] - hs[k + 1];
-          if (d > 1.6) { var m = (d - 1.6) * 0.3; hs[k] -= m; hs[k + 1] += m; }
-          else if (d < -1.6) { var m2 = (-d - 1.6) * 0.3; hs[k] += m2; hs[k + 1] -= m2; }
-        }
-      }
-      function drawDrift(lt) {
-        var mx = 0; for (var i = 0; i < hs.length; i++) if (hs[i] > mx) mx = hs[i];
-        if (mx < 0.4) return;
-        var base = navTop + 2;
-        ctx.save();
-        ctx.beginPath(); ctx.moveTo(-2, base);
-        var px = -2, py = base - hs[0];
-        ctx.lineTo(px, py);
-        for (var j = 1; j < hs.length; j++) {
-          var x = j * COL, y = base - hs[j];
-          ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); px = x; py = y;
-        }
-        ctx.lineTo(W + 2, py); ctx.lineTo(W + 2, base); ctx.closePath();
-        var gr = ctx.createLinearGradient(0, base - MAXH, 0, base);
-        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.7, lt ? '#eef4fb' : '#e6eef8'); gr.addColorStop(1, lt ? '#cfdcec' : '#b9c9de');
-        ctx.shadowColor = lt ? 'rgba(30,60,100,.25)' : 'rgba(0,0,0,.45)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = -1;
-        ctx.fillStyle = gr; ctx.fill();
-        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1; ctx.stroke();
-        /* لمعة خفيفة */
-        var t = Date.now() / 700;
-        for (var s = 0; s < 9; s++) {
-          var ci = Math.floor((s * 37 + Math.floor(t / 3) * 11) % hs.length);
-          if (hs[ci] < 3) continue;
-          ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t + s * 1.7));
-          ctx.fillStyle = s % 3 ? '#ffffff' : '#bfe3ff';
-          ctx.fillRect(ci * COL, base - hs[ci] * (0.35 + 0.4 * ((s * 0.37) % 1)), 1.4, 1.4);
-        }
-        ctx.restore();
-      }
       function tick(t) {
         if (!run) return;
         var dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t;
-        if (++frame % 15 === 1) readNav();
         ctx.clearRect(0, 0, W, H);
         var lt = light();
         for (var i = 0; i < flakes.length; i++) {
           var f = flakes[i];
           f.y += f.s * dt; f.w += dt * 0.9; f.x += Math.sin(f.w) * f.d * dt;
-          if (navOk && f.y + f.r >= navTop - hAt(f.x) && f.y < navTop + 30) { deposit(f.x, 1.1 + f.r * 0.5); flakes[i] = mk(true); continue; }
           if (f.y > H + 10) { flakes[i] = mk(true); continue; }
           if (f.x < -10) f.x = W + 10; else if (f.x > W + 10) f.x = -10;
           ctx.globalAlpha = f.a;
           ctx.fillStyle = f.g ? (lt ? '#d97706' : '#fcd34d') : (lt ? '#7fb3d9' : '#ffffff');
           ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        if (navOk) { physics(dt); drawDrift(lt); }
-        for (var p = puffs.length - 1; p >= 0; p--) {
-          var u = puffs[p]; u.l += dt;
-          if (u.l >= u.L) { puffs.splice(p, 1); continue; }
-          u.vy += 140 * dt; u.vx *= 0.97; u.x += u.vx * dt; u.y += u.vy * dt;
-          ctx.globalAlpha = 1 - u.l / u.L; ctx.fillStyle = lt ? '#9cc3e6' : '#ffffff';
-          ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, 6.283); ctx.fill();
         }
         ctx.globalAlpha = 1;
         requestAnimationFrame(tick);
