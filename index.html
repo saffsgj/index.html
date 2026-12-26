@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-26-2';
+    window.APP_BUILD = '2026-12-26-3';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -5133,18 +5133,21 @@
 
   /* ---------- الجودة: تلقائي أو يختارها الطالب ---------- */
   var qPick = ls('naji_live_q') || 'auto', curRid = 'f';
-  var QL = { sd: ['480p', '240p', '120p'], hd: ['720p', '360p', '180p'], fhd: ['1080p', '540p', '270p'] };
+  if (qPick !== 'auto' && qPick !== 'f' && qPick !== 'q') qPick = 'auto';
+  var QL = { sd: ['480p', '160p'], hd: ['720p', '240p'], fhd: ['1080p', '270p'] };
   function qLabels() { return QL[(st && st.q) || 'hd'] || QL.hd; }
-  function qName(r) { var l = qLabels(); return r === 'auto' ? 'تلقائي' : r === 'f' ? l[0] : r === 'h' ? l[1] : l[2]; }
+  function qName(r) { var l = qLabels(); return r === 'auto' ? 'تلقائي' : r === 'q' ? l[1] : l[0]; }
+  /* تلقائي = أعلى جودة، وتنزل للخفيفة بس إذا النت ضعيف فعلاً */
   function autoRid(s) {
-    var c = navigator.connection, d = c && c.downlink ? c.downlink : 0, big = (s.q === 'fhd') ? 6 : 2.5;
-    if (c && /(^|-)2g$/.test(c.effectiveType || '')) return 'q';
-    if (!d) return 'h';
-    return d >= big ? 'f' : d >= 1 ? 'h' : 'q';
+    var c = navigator.connection;
+    if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return 'q';
+    return 'f';
   }
   function qualSheet() {
     var l = qLabels(), box = el('div', { id: 'lv-qs' }, '<div class="sh"><h4>جودة الفيديو</h4></div>'), sh = box.querySelector('.sh');
-    [['auto', 'تلقائي', 'حسب سرعة النت'], ['f', l[0], 'الأوضح'], ['h', l[1], 'متوسطة'], ['q', l[2], 'توفير النت']].forEach(function (o) {
+    var cur = vid && vid.videoHeight ? '<p style="margin:-4px 0 10px;font-size:12px;color:#9aa1a8">تشاهد الآن بدقة ' + vid.videoWidth + '×' + vid.videoHeight + '</p>' : '';
+    if (cur) sh.insertAdjacentHTML('beforeend', cur);
+    [['auto', 'تلقائي', 'الأوضح، وتخف إذا النت ضعيف'], ['f', l[0], 'الأوضح دائماً'], ['q', l[1], 'توفير النت']].forEach(function (o) {
       var b = el('button', { type: 'button', 'class': qPick === o[0] ? 'on' : '' }, '<span>' + o[1] + '</span><small>' + o[2] + '</small>');
       b.onclick = function () { box.remove(); if (qPick === o[0]) return; qPick = o[0]; ls('naji_live_q', qPick); head(); tries = 0; connect(); };
       sh.appendChild(b);
@@ -5157,19 +5160,21 @@
   function watchQuality() {
     clearInterval(qWatch); slowN = 0; lastFrames = 0;
     qWatch = setInterval(function () {
-      if (!pc || !open || qPick !== 'auto' || !st || !st.sim || curRid === 'q') return;
+      if (!pc || !open || qPick !== 'auto' || !st || !st.sim) return;
       pc.getStats().then(function (rep) {
         rep.forEach(function (r) {
           if (r.type === 'inbound-rtp' && r.kind === 'video') {
             var f = r.framesDecoded || 0, fps = (f - lastFrames) / 3; lastFrames = f;
-            if (fps > 0 && fps < 9) slowN++; else slowN = 0;
-            if (slowN >= 3) { slowN = 0; curRid = curRid === 'f' ? 'h' : 'q'; forceRid = curRid; connect(); }
+            if (curRid === 'f') {
+              if (fps >= 0 && fps < 6) slowN++; else slowN = 0;
+              if (slowN >= 4) { slowN = 0; curRid = 'q'; forceRid = 'q'; downAt = Date.now(); connect(); }
+            } else if (forceRid === 'q' && fps >= 15 && Date.now() - downAt > 60000) { forceRid = null; curRid = 'f'; connect(); }
           }
         });
       }).catch(function () {});
     }, 3000);
   }
-  var forceRid = null;
+  var forceRid = null, downAt = 0;
 
   /* ---------- المشاهدون + الإعجابات + المشاركة ---------- */
   function heartbeat() { if (open && live) send('/viewers/' + VID + '.json', { '.sv': 'timestamp' }).catch(function () {}); }
