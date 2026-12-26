@@ -5711,10 +5711,10 @@ html.theme-light .lc-tab.on{color:#fff}
 
 /* شاشة الاختيار (بدون بحث) */
 #page-lec.lc-notop #lc-top{display:none}
-.lc-ph{display:flex;align-items:center;gap:10px;margin:0 0 14px}
-.lc-ph .tx{flex:1;min-width:0}
-.lc-ph h2{margin:0;font-size:16px;font-weight:900}
-.lc-ph p{margin:3px 0 0;font-size:11px;color:var(--lmuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-hd2{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.lc-hd2 .tx{flex:1;min-width:0}
+.lc-hd2 h2{margin:0;font-size:16px;font-weight:900}
+.lc-hd2 p{margin:3px 0 0;font-size:11px;color:var(--lmuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* حسابي بنمط الدردشة */
 .lc-acc{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 14px}
 .lc-big{position:relative;display:inline-flex;padding:3px;border-radius:50%;background:conic-gradient(from 210deg,#92c0e2,#4b8bbd,#2e5777,#92c0e2);box-shadow:0 0 34px rgba(104,166,210,.3),0 0 0 6px rgba(104,166,210,.07)}
@@ -5769,6 +5769,52 @@ html.theme-light .lc-tab.on{color:#fff}
 .lc-dlg button{flex:1;height:44px;border-radius:14px;border:1px solid rgb(var(--n-800));background:rgb(var(--n-800));color:rgb(var(--n-100));font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
 .lc-dlg .ok{background:rgb(var(--a-400));border-color:rgb(var(--a-400));color:#06121c}
 .lc-dlg .ok.d{background:#ef4444;border-color:#ef4444;color:#fff}
+/* خطوات الاختيار */
+.lc-stp{display:flex;align-items:flex-start;margin:2px 0 14px;position:relative}
+.lc-stp .it{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;font-size:11px;font-weight:800;color:var(--lmuted)}
+.lc-stp .it::before{content:"";position:absolute;top:15px;left:50%;width:100%;height:3px;background:var(--lline);z-index:0}
+.lc-stp .it:first-child::before{display:none}
+.lc-stp .it.done::before,.lc-stp .it.cur::before{background:var(--lacc)}
+.lc-stp .it i{position:relative;z-index:1;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:900;background:var(--lchip);border:2px solid var(--lline);color:var(--lmuted)}
+.lc-stp .it.done i{background:var(--lacc);border-color:var(--lacc);color:#06121c}
+.lc-stp .it.cur i{background:rgb(var(--a-400) / .15);border-color:var(--lacc);color:var(--lacc);box-shadow:0 0 0 5px rgb(var(--a-400) / .12)}
+.lc-stp .it.cur span,.lc-stp .it.done span{color:var(--ltext)}
+.lc-pk{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.lc-pk .lc-chip small{color:var(--lacc);font-size:12px}
+.lc-guide{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:16px;background:rgb(var(--a-400) / .08);border:1px dashed rgb(var(--a-400) / .35);font-size:12px;line-height:1.8;color:var(--ltext);margin-bottom:14px}
+.lc-guide .gi{flex:none;font-size:16px;line-height:1.5}
+.lc-guide b{color:var(--lacc)}
+.lc-subj .em.num{font-size:20px;font-weight:900;color:var(--lacc)}
+.lc-stabs{display:flex;gap:6px;margin:0 0 14px;position:sticky;top:-14px;background:var(--lbg);padding:6px 0;z-index:2}
+/* المقدمة بدون أزرار */
+.lc-pl.intro .ui,.lc-pl.intro .sh{display:none}
+/* المشغل الدائم والمصغّر */
+.lc-ph{position:fixed;z-index:45;background:#000;overflow:hidden}
+.lc-ph.anim{transition:top .34s cubic-bezier(.2,.8,.2,1),left .34s cubic-bezier(.2,.8,.2,1),width .34s cubic-bezier(.2,.8,.2,1),height .34s cubic-bezier(.2,.8,.2,1),border-radius .34s,opacity .25s,transform .25s}
+.lc-plw{position:absolute;top:0;right:0;width:100%;height:100%;transition:width .34s cubic-bezier(.2,.8,.2,1),height .34s cubic-bezier(.2,.8,.2,1)}
+.lc-plw>.lc-pl{width:100%;height:100%;max-height:none}
+.lc-mb{position:absolute;top:0;bottom:0;left:0;right:118px;display:none;align-items:center;gap:4px;padding:0 6px 0 4px}
+.lc-mb .mt{display:block;flex:1;min-width:0;padding:0 8px}
+.lc-mb .mt b{display:block;font-size:12.5px;font-weight:800;color:var(--ltext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-mb .mt small{display:block;font-size:10.5px;color:var(--lmuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.lc-mb button{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--ltext);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.lc-mb button svg{width:20px;height:20px}
+.lc-ph.mini{border-radius:14px;background:var(--lpanel);border:1px solid var(--lline);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.lc-ph.mini .lc-mb{display:flex}
+.lc-ph.mini .lc-plw{width:114px;height:64px;border-radius:13px 0 0 13px;overflow:hidden}
+.lc-ph.mini .lc-plw::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;z-index:30}
+.lc-pl.mini .ui,.lc-pl.mini .sh,.lc-pl.mini .menu,.lc-pl.mini .tag,.lc-pl.mini .endc,.lc-pl.mini .tap,.lc-pl.mini .hint,.lc-pl.mini .flash{display:none!important}
+.lc-plsp{flex:none;width:100%;height:56.25vw;max-height:62vh;background:#000}
+.lc-cw{margin:0 -14px 16px;padding:12px 14px 10px;background:linear-gradient(180deg,rgb(var(--a-400) / .07),transparent);border-top:1px solid var(--lline);border-bottom:1px solid var(--lline)}
+.lc-cw .ch{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;margin-bottom:9px;color:var(--ltext)}
+.lc-cw .ch svg{width:16px;height:16px;color:var(--lacc)}
+.lc-cw .lc-hs .lc-v{width:156px}
+.lc-cw .lc-vm .ta{display:none}
+.lc-cw .lc-vm{padding-top:6px}
+.lc-cw .lc-t1{font-size:12px;-webkit-line-clamp:2}
+.lc-cw .lc-t2{font-size:10.5px}
+.lc-cw .lc-th{border-radius:10px}
+#page-lec.lc-hasmini #lc-body{padding-bottom:96px}
 </style>
 <script id="lec-js">
 /* =====================================================================
@@ -6292,7 +6338,8 @@ html.theme-light .lc-tab.on{color:#fff}
     loadHls(); setTimeout(loadYT, 800);
   };
   window.lcOnLeave = function () {
-    if (W) { W.save(); W.destroy(); W = null; }
+    if (W) { W.save(); clearInterval(W.mbT); W.destroy(); W = null; }
+    if (phHost) { phHost.classList.remove('mini', 'anim'); phHost.style.display = 'none'; } page.classList.remove('lc-hasmini');
     while (ovs.length) { var o = ovs.pop(); try { o.close(true); } catch (e) {} }
     document.body.classList.remove('lc-watching');
     closeSearch(true);
@@ -6308,7 +6355,7 @@ html.theme-light .lc-tab.on{color:#fff}
 
   function render() {
     var c = cur();
-    if (W && c.v !== 'watch') { W.destroy(); W = null; }
+    if (W && c.v !== 'watch' && !W.mini) minimize();
     page.classList.toggle('lc-watch', c.v === 'watch');
     page.classList.toggle('lc-notop', c.v !== 'subj');
     if (c.v !== 'subj') closeSearch(true);
@@ -6382,54 +6429,72 @@ html.theme-light .lc-tab.on{color:#fff}
   }
 
   /* ---------- الاختيار: فرع ← قسم ← مرحلة ← مادة ---------- */
-  function avBtn() {
-    var b = el('button', 'lc-av lc-avb'); b.type = 'button'; b.setAttribute('aria-label', 'حسابي');
-    b.onclick = function () { push({ v: 'acct' }); };
-    return b;
-  }
-  function pickHead(title, sub, withBack) {
-    var h = el('div', 'lc-ph lc-in');
-    if (withBack) { var bk = el('button', 'lc-back', I.back); bk.type = 'button'; bk.setAttribute('aria-label', 'رجوع'); bk.onclick = back; h.append(bk); }
-    var t = el('div', 'tx', '<h2>' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : ''));
-    h.append(t, avBtn()); body.append(h); paintAvatar();
-  }
+  var STEPS = [{ k: 'b', n: 'الفرع' }, { k: 'd', n: 'القسم' }, { k: 's', n: 'المرحلة' }, { k: 'm', n: 'المادة' }];
+  var GUIDE = {
+    b: ['اختر فرعك', 'ابدأ بالفرع الذي تدرس فيه، مثل الصناعي أو التجاري.'],
+    d: ['اختر قسمك', 'الآن حدد قسمك داخل الفرع.'],
+    s: ['اختر مرحلتك', 'آخر خطوة قبل المواد: مرحلتك الدراسية.'],
+    m: ['اختر المادة', 'اضغط على المادة لتفتح محاضراتها.']
+  };
   function vHome() {
     var s = sel();
     if (!s) { vPick({ step: 'b' }); return; }
     vPick({ step: 'm', b: s.b, d: s.d, s: s.s, root: true });
   }
   function vPick(c) {
-    var step = c.step, B = D.B[c.b], Dp = D.Dp[c.d], S = D.S[c.s];
-    var titles = { b: 'اختر الفرع', d: 'اختر القسم', s: 'اختر المرحلة', m: 'اختر المادة' };
-    var sub = step === 'b' ? 'حدد فرعك لتظهر موادك ومحاضراتها' : [B && B.n, step !== 'd' && Dp && Dp.n, step === 'm' && S && S.n].filter(Boolean).join(' › ');
-    pickHead(titles[step], sub, path.length > 1);
-    var stp = el('div', 'lc-steps'), n = { b: 1, d: 2, s: 3, m: 4 }[step];
-    stp.innerHTML = [1, 2, 3, 4].map(function (k) { return '<i' + (k <= n ? ' class="on"' : '') + '></i>'; }).join('');
-    body.append(stp);
-    if (step === 'm' && c.root) {
-      var ch = el('button', 'lc-chip', I.swap + 'تغيير الفرع أو المرحلة'); ch.type = 'button'; ch.style.marginBottom = '12px';
-      ch.onclick = function () { lss('lc_sel', null); render(); };
-      body.append(ch);
+    var step = c.step, idx = { b: 0, d: 1, s: 2, m: 3 }[step];
+    var B = D.B[c.b], Dp = D.Dp[c.d], S = D.S[c.s];
+    /* الرأس */
+    var h = el('div', 'lc-hd2 lc-in');
+    if (path.length > 1) { var bk = el('button', 'lc-back', I.back); bk.type = 'button'; bk.setAttribute('aria-label', 'رجوع'); bk.onclick = back; h.append(bk); }
+    h.append(el('div', 'tx', '<h2>' + GUIDE[step][0] + '</h2><p>الخطوة ' + (idx + 1) + ' من 4</p>'));
+    body.append(h);
+    /* شريط الخطوات */
+    var st = el('div', 'lc-stp lc-in');
+    STEPS.forEach(function (x, i) {
+      var cls = i < idx ? 'done' : i === idx ? 'cur' : '';
+      st.append(el('div', 'it ' + cls, '<i>' + (i < idx ? '✓' : (i + 1)) + '</i><span>' + x.n + '</span>'));
+    });
+    body.append(st);
+    /* اختياراتك السابقة: الضغط يرجعك لتلك الخطوة */
+    var picked = [[B, 'b'], [Dp, 'd'], [S, 's']].filter(function (x, i) { return x[0] && i < idx; });
+    if (picked.length) {
+      var pc = el('div', 'lc-pk lc-in');
+      picked.forEach(function (x) {
+        var b = el('button', 'lc-chip', esc(x[0].n) + ' <small>✎</small>'); b.type = 'button';
+        b.onclick = function () {
+          if (x[1] === 'b') { lss('lc_sel', null); resetTo({ v: 'home' }); }
+          else if (x[1] === 'd') resetTo({ v: 'pick', step: 'd', b: c.b, solo: true });
+          else resetTo({ v: 'pick', step: 's', b: c.b, d: c.d, solo: true });
+        };
+        pc.append(b);
+      });
+      body.append(pc);
     }
+    /* إرشاد */
+    var gd = el('div', 'lc-guide lc-in', '<span class="gi">💡</span><span>' + GUIDE[step][1] + (step === 'b' && !lsg('lc_tip1') ? '<br><b>اختيارك ينحفظ</b>، ومرة الجاية تنفتح موادك مباشرة. تگدر تغيّره بأي وقت بالضغط على أي اختيار فوق.' : '') + '</span>');
+    body.append(gd);
     var items = step === 'b' ? D.b : step === 'd' ? (D.d[c.b] || []) : step === 's' ? (D.s[c.d] || []) : (D.m[c.s] || []);
-    if (!items.length) { body.append(empty('🗂️', step === 'b' ? 'لم تُضف الفروع بعد.' : step === 'd' ? 'لم تُضف أقسام لهذا الفرع بعد.' : step === 's' ? 'لم تُضف مراحل لهذا القسم بعد.' : 'لم تُضف مواد لهذه المرحلة بعد.')); }
+    if (!items.length) { body.append(empty('🗂️', step === 'b' ? 'لم تُضف الفروع بعد.' : step === 'd' ? 'لم تُضف أقسام لهذا الفرع بعد.' : step === 's' ? 'لم تُضف مراحل لهذا القسم بعد.' : 'لم تُضف مواد لهذه المرحلة بعد.')); return; }
+    var g = el('div', 'lc-grid');
     items.forEach(function (x, i) {
-      var cnt = step === 'b' ? (D.d[x.id] || []).length + ' قسم' : step === 'd' ? (D.s[x.id] || []).length + ' مرحلة' : step === 's' ? (D.m[x.id] || []).length + ' مادة' : (subjLectures(x.id).length ? subjLectures(x.id).length + ' محاضرة' : 'قريباً');
-      var ico = x.ic ? esc(x.ic) : step === 'b' ? I.layers : step === 'd' ? I.grad : step === 's' ? String(i + 1) : '📘';
-      body.append(row({ icon: ico, title: x.n, sub: cnt, on: function () {
-        if (step === 'b') push({ v: 'pick', step: 'd', b: x.id });
+      var n = step === 'b' ? (D.d[x.id] || []).length : step === 'd' ? (D.s[x.id] || []).length : step === 's' ? (D.m[x.id] || []).length : subjLectures(x.id).length;
+      var cnt = step === 'b' ? n + ' قسم' : step === 'd' ? n + ' مرحلة' : step === 's' ? n + ' مادة' : (n ? n + ' محاضرة' : 'قريباً');
+      var ico = x.ic ? esc(x.ic) : step === 'b' ? '🏫' : step === 'd' ? '🧩' : step === 's' ? ['١', '٢', '٣', '٤', '٥', '٦'][i] || (i + 1) : '📘';
+      var t = el('button', 'lc-subj lc-in'); t.type = 'button'; t.style.animationDelay = i * 40 + 'ms';
+      t.innerHTML = '<span class="em' + (step === 's' && !x.ic ? ' num' : '') + '">' + ico + '</span><b>' + esc(x.n) + '</b><span>' + cnt + '</span>';
+      t.onclick = function () {
+        if (step === 'b') { lss('lc_tip1', 1); push({ v: 'pick', step: 'd', b: x.id }); }
         else if (step === 'd') push({ v: 'pick', step: 's', b: c.b, d: x.id });
         else if (step === 's') {
           var sv = { b: c.b, d: c.d, s: x.id }; lss('lc_sel', sv);
           if (user) rest('u/' + user.uid + '/sel', 'PUT', sv, true).catch(function () {});
           resetTo({ v: 'home' });
         } else push({ v: 'subj', m: x.id });
-      } }, i));
+      };
+      g.append(t);
     });
-    if (step === 'm' && c.root) {
-      var hs = histList().filter(function (x) { return x.h.d && x.h.s > 10 && x.h.s < x.h.d - 20; }).slice(0, 3);
-      if (hs.length) { body.append(sec('تابع المشاهدة')); hs.forEach(function (x, i) { body.append(vcard(D.L[x.id], 'side', i)); }); }
-    }
+    body.append(g);
   }
 
   /* ---------- المادة ---------- */
@@ -6444,7 +6509,15 @@ html.theme-light .lc-tab.on{color:#fff}
     if (c.tc && D.T[c.tc]) { var x = el('button', 'lc-chip', esc(D.T[c.tc].n) + ' ' + I.x.replace('<svg ', '<svg width="13" height="13" ')); x.type = 'button'; x.onclick = function () { replace({ v: 'subj', m: c.m }); }; f.append(x); }
     var cnt = el('span', '', list.length + ' محاضرة'); cnt.style.cssText = 'margin-inline-start:auto;font-size:11px;color:var(--lmuted);font-weight:700'; f.append(cnt);
     body.append(f);
+    var hs = histList().filter(function (x) { return x.h.d && x.h.s > 10 && x.h.s < x.h.d - 20; });
+    hs.sort(function (a, b) { return ((D.L[b.id].m === M.id) - (D.L[a.id].m === M.id)) || ((b.h.at || 0) - (a.h.at || 0)); });
+    if (hs.length && !c.tc) {
+      var cw = el('div', 'lc-cw lc-in', '<div class="ch">' + I.hist + '<b>تابع المشاهدة</b></div>');
+      var strip = el('div', 'lc-hs'); hs.slice(0, 8).forEach(function (x, i) { strip.append(vcard(D.L[x.id], 'small', i)); });
+      cw.append(strip); body.append(cw);
+    }
     if (!list.length) { body.append(empty('🎬', 'لا توجد محاضرات هنا بعد.')); return; }
+    if (hs.length && !c.tc) body.append(sec('محاضرات المادة', list.length + ''));
     var vl = el('div', 'lc-vlist'); list.forEach(function (L, i) { vl.append(vcard(L, '', i)); }); body.append(vl);
   }
   function teachersSheet(mid, curTc) {
@@ -6497,7 +6570,7 @@ html.theme-light .lc-tab.on{color:#fff}
   }
 
   /* ---------- البحث ---------- */
-  var sbox = $('lc-sbox'), srPanel = null, sT = 0, searchOpen = false;
+  var sbox = $('lc-sbox'), srPanel = null, sT = 0, searchOpen = false, sTab = 'l';
   qIn.addEventListener('input', function () {
     sbox.classList.toggle('has', !!qIn.value);
     clearTimeout(sT); sT = setTimeout(doSearch, 160);
@@ -6527,20 +6600,21 @@ html.theme-light .lc-tab.on{color:#fff}
       res.push({ it: it, sc: sc });
     });
     res.sort(function (a, b) { return b.sc - a.sc; });
-    var ms = res.filter(function (r) { return r.it.k === 'm'; }).slice(0, 4), ts = res.filter(function (r) { return r.it.k === 't'; }).slice(0, 4), ls = res.filter(function (r) { return r.it.k === 'l'; }).slice(0, 40);
-    if (!ms.length && !ts.length && !ls.length) { srPanel.append(empty('🔎', 'لا نتائج لـ «' + q + '». جرّب كلمة أخرى أو جزءاً من العنوان.')); return; }
-    if (ms.length) {
-      srPanel.append(sec('المواد'));
-      ms.forEach(function (r, i) { var M = D.M[r.it.id]; srPanel.append(row({ icon: esc(M.ic || '📘'), title: M.n, sub: pathTxt(M.id), on: function () { closeSearch(); push({ v: 'subj', m: M.id }); } }, i)); });
+    var ts = res.filter(function (r) { return r.it.k === 't'; }).slice(0, 20), ls = res.filter(function (r) { return r.it.k === 'l'; }).slice(0, 40);
+    var tabs = el('div', 'lc-stabs');
+    [['l', 'المحاضرات', ls.length], ['t', 'الأساتذة', ts.length]].forEach(function (x) {
+      var b = el('button', 'lc-tab' + (sTab === x[0] ? ' on' : ''), x[1] + ' <i>' + x[2] + '</i>'); b.type = 'button';
+      b.onclick = function () { sTab = x[0]; doSearch(); };
+      tabs.append(b);
+    });
+    srPanel.append(tabs);
+    if (sTab === 't') {
+      if (!ts.length) { srPanel.append(empty('🧑‍🏫', 'لا يوجد أستاذ بهذا الاسم.')); return; }
+      ts.forEach(function (r, i) { var T = D.T[r.it.id]; var n = D.lec.filter(function (L) { return L.tc === T.id; }).length; var b = row({ icon: '', title: T.n, sub: n + ' محاضرة' + (T.bio ? ' • ' + T.bio : ''), on: function () { closeSearch(); push({ v: 'teacher', tc: T.id }); } }, i); b.querySelector('.ib').outerHTML = tAvatar(T, 'ib'); srPanel.append(b); });
+      return;
     }
-    if (ts.length) {
-      srPanel.append(sec('الأساتذة'));
-      ts.forEach(function (r, i) { var T = D.T[r.it.id]; var n = D.lec.filter(function (L) { return L.tc === T.id; }).length; var b = row({ icon: '', title: T.n, sub: n + ' محاضرة', on: function () { closeSearch(); push({ v: 'teacher', tc: T.id }); } }, i); b.querySelector('.ib').outerHTML = tAvatar(T, 'ib'); srPanel.append(b); });
-    }
-    if (ls.length) {
-      srPanel.append(sec('المحاضرات', ls.length + ''));
-      ls.forEach(function (r, i) { srPanel.append(vcard(D.L[r.it.id], 'side', i)); });
-    }
+    if (!ls.length) { srPanel.append(empty('🔎', 'لا محاضرات لـ «' + q + '». جرّب كلمة أخرى' + (ts.length ? ' أو افتح تبويب الأساتذة.' : '.'))); return; }
+    ls.forEach(function (r, i) { srPanel.append(vcard(D.L[r.it.id], 'side', i)); });
   }
 
   /* ---------- حسابي (بنمط حساب الدردشة) ---------- */
@@ -6676,20 +6750,20 @@ html.theme-light .lc-tab.on{color:#fff}
     var id = 'lc-yt-' + (++plSeq);
     box.className = 'lc-pl';
     box.innerHTML = '<div class="yt"><div id="' + id + '"></div></div><video playsinline webkit-playsinline preload="auto" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>' +
-      '<div class="ps" style="background-image:url(\'' + thumb(L.v) + '\')"></div><div class="sh"></div><span class="intro-lb">المقدمة</span>' +
+      '<div class="ps" style="background-image:url(\'' + thumb(L.v) + '\')"></div><div class="sh"></div>' +
       '<div class="ui"><div class="tp"><button class="lc-pb bk" type="button" aria-label="رجوع">' + I.back + '</button><div class="tt">' + esc(L.t) + '</div><button class="lc-pb st" type="button" aria-label="الإعدادات">' + I.gear + '</button></div>' +
       '<div class="mid"><button class="lc-pb sk rw" type="button" aria-label="رجوع 10 ثوانٍ">' + I.rw + '<span>10</span></button><button class="lc-pb big pp" type="button" aria-label="تشغيل">' + I.play + '</button><button class="lc-pb sk fw" type="button" aria-label="تقديم 10 ثوانٍ">' + I.fw + '<span>10</span></button></div>' +
       '<div class="bar"><div class="lc-sk"><div class="tr"><div class="bf"></div><div class="pr"></div><div class="kn"></div></div><div class="tip"></div></div>' +
       '<div class="rw"><span class="tm">0:00 / 0:00</span><button class="lc-pb fsb" type="button" aria-label="ملء الشاشة">' + I.fs + '</button></div></div></div>' +
       '<div class="spin"></div><div class="flash l"></div><div class="flash r"></div>' +
-      '<button class="tag skip" type="button">تخطي المقدمة ›</button><button class="tag unm" type="button">' + I.vol + 'اضغط لتشغيل الصوت</button>' +
+      '<button class="tag unm" type="button">' + I.vol + 'اضغط لتشغيل الصوت</button>' +
       '<div class="endc"></div><div class="menu"></div><button class="tap" type="button"><i>' + I.play + '</i><span>اضغط للتشغيل</span></button><span class="hint">اضغط على الفيديو لتشغيله</span>';
     var q = function (s) { return box.querySelector(s); };
     var video = q('video'), ui = q('.ui'), pp = q('.pp'), tm = q('.tm'), skb = q('.lc-sk'), pr = q('.pr'), bf = q('.bf'), kn = q('.kn'), tip = q('.tip'), menu = q('.menu');
     var yt = null, ytReady = false, hls = null, phase = '', dead = false, wantPlay = false, userUnmuted = false, mutedMain = false, rate = +(lsg('lc_rate') || 1) || 1;
     var ctlT = 0, tickT = 0, saveT = 0, introT = 0, skipT = 0, apT = 0, capDone = 0, dragging = false, lastDur = +L.du || 0, menuOpen = false, isFs = false;
     function busy(b) { box.classList.toggle('busy', !!b); }
-    function showCtl(stay) { box.classList.add('ctl'); clearTimeout(ctlT); if (!stay && playing()) ctlT = setTimeout(function () { if (!dragging && !menuOpen) box.classList.remove('ctl'); }, 3200); }
+    function showCtl(stay) { if (phase === 'intro' || box.classList.contains('mini')) return; box.classList.add('ctl'); clearTimeout(ctlT); if (!stay && playing()) ctlT = setTimeout(function () { if (!dragging && !menuOpen) box.classList.remove('ctl'); }, 3200); }
     function hideCtl() { clearTimeout(ctlT); box.classList.remove('ctl'); }
     function playing() { if (phase === 'intro') return !video.paused; if (!ytReady) return false; var s = yt.getPlayerState(); return s === 1 || s === 3; }
     function cur() { if (phase === 'intro') return video.currentTime || 0; try { return ytReady ? yt.getCurrentTime() || 0 : (o.start || 0); } catch (e) { return 0; } }
@@ -6709,6 +6783,7 @@ html.theme-light .lc-tab.on{color:#fff}
     /* اللمس: نقرة = إظهار/إخفاء، نقرتان على الجانب = ±10 ثوانٍ */
     var lastTap = 0, lastSide = '', tapT = 0;
     function onTap(e) {
+      if (phase === 'intro' || box.classList.contains('mini')) return;
       if (menuOpen) { closeMenu(); return; }
       if (e.target.closest && e.target.closest('button,.lc-sk')) return;
       var r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, side = x < .33 ? 'l' : x > .67 ? 'r' : 'm', now = Date.now();
@@ -6757,8 +6832,7 @@ html.theme-light .lc-tab.on{color:#fff}
       else if (ytReady) { try { yt.unMute(); yt.setVolume(100); } catch (x) {} mutedMain = false; }
     };
     /* المقدمة */
-    var skipBtn = q('.skip');
-    skipBtn.onclick = function (e) { e.stopPropagation(); if (phase === 'intro') startMain(); };
+    var skipBtn = { style: {} };
     function stopIntro() {
       clearTimeout(introT); clearTimeout(skipT); skipBtn.style.display = 'none';
       try { video.pause(); } catch (e) {}
@@ -6781,9 +6855,8 @@ html.theme-light .lc-tab.on{color:#fff}
     };
     function ytDirect() { busy(false); box.classList.add('ytdirect'); box.classList.add('yton'); }
     function playIntro(url) {
-      phase = 'intro'; box.classList.add('intro'); busy(true); showCtl();
+      phase = 'intro'; box.classList.add('intro'); busy(true); hideCtl();
       introT = setTimeout(function () { if (phase === 'intro' && !started) needTap('intro'); }, 6000);
-      skipT = setTimeout(function () { if (phase === 'intro') skipBtn.style.display = 'flex'; }, 5000);
       video.onplaying = function () { busy(false); paintPP(); };
       video.ontimeupdate = function () { if (!started && video.currentTime > 0.05) { started = true; busy(false); box.classList.remove('needtap'); } };
       video.onwaiting = function () { if (phase === 'intro') busy(true); };
@@ -6953,6 +7026,9 @@ html.theme-light .lc-tab.on{color:#fff}
     var intro = D.cfg && D.cfg.intro ? D.cfg.intro : null, introOn = !(intro && intro.on === false), introUrl = (intro && intro.url) || INTRO_DEFAULT;
     if (introOn && introUrl) playIntro(introUrl); else startMain();
     return {
+      toggle: function () { pp.onclick(); },
+      isPlaying: function () { return playing(); },
+      mini: function (on) { box.classList.toggle('mini', !!on); if (on) { if (menuOpen) closeMenu(); hideCtl(); } else if (phase === 'main') showCtl(); },
       seek: function (s) { if (phase === 'intro') { o.start = s; startMain(); } else seekTo(s); },
       cur: cur, dur: dur, phase: function () { return phase; },
       pause: function () { try { if (phase === 'intro') video.pause(); else if (ytReady) yt.pauseVideo(); } catch (e) {} },
@@ -6969,31 +7045,89 @@ html.theme-light .lc-tab.on{color:#fff}
 
   /* ---------- صفحة المشاهدة ---------- */
   var W = null;
+  /* جلسة المشغل: تبقى حيّة عند الرجوع وتتحول لمشغل صغير منبثق */
+  var phHost = null;
+  function getHost() {
+    if (phHost) return phHost;
+    phHost = el('div', 'lc-ph'); phHost.id = 'lc-ph';
+    phHost.innerHTML = '<div class="lc-plw"></div><div class="lc-mb"><span class="mt"><b></b><small></small></span><button class="mp" type="button" aria-label="تشغيل/إيقاف"></button><button class="mx" type="button" aria-label="إغلاق">' + I.x + '</button></div>';
+    page.appendChild(phHost);
+    phHost.addEventListener('click', function (e) {
+      if (!W || !W.mini) return;
+      if (e.target.closest('.mx')) { e.stopPropagation(); closeMini(); return; }
+      if (e.target.closest('.mp')) { e.stopPropagation(); W.pl.toggle(); setTimeout(paintMiniBtn, 120); return; }
+      push({ v: 'watch', l: W.lid });
+    });
+    window.addEventListener('resize', function () { if (W && !W.mini) placeFull(false); else if (W && W.mini) placeMini(false); });
+    return phHost;
+  }
+  function paintMiniBtn() { if (!W || !phHost) return; phHost.querySelector('.mp').innerHTML = W.pl.isPlaying() ? I.pause : I.play; }
+  function setRect(r, anim) {
+    var h = phHost; h.classList.toggle('anim', !!anim);
+    h.style.top = r.top + 'px'; h.style.left = r.left + 'px'; h.style.width = r.width + 'px'; h.style.height = r.height + 'px';
+  }
+  function placeFull(anim) {
+    var sp = body.querySelector('.lc-plsp'); if (!sp) return;
+    var r = sp.getBoundingClientRect(); setRect({ top: r.top, left: r.left, width: r.width, height: r.height }, anim);
+  }
+  function placeMini(anim) {
+    var nav = document.getElementById('bottom-nav'), pr = page.getBoundingClientRect();
+    var bottom = nav && nav.offsetParent !== null ? nav.getBoundingClientRect().top : pr.bottom;
+    setRect({ top: bottom - 72, left: pr.left + 8, width: pr.width - 16, height: 64 }, anim);
+  }
+  function minimize() {
+    if (!W || W.mini) return;
+    W.mini = true; W.pl.mini(true); page.classList.add('lc-hasmini');
+    var h = getHost(); h.querySelector('.mt b').textContent = W.L.t; var T = D.T[W.L.tc]; h.querySelector('.mt small').textContent = T ? T.n : '';
+    paintMiniBtn(); clearInterval(W.mbT); W.mbT = setInterval(paintMiniBtn, 800);
+    requestAnimationFrame(function () { h.classList.add('mini'); placeMini(true); });
+  }
+  function expand() {
+    if (!W || !W.mini) return;
+    W.mini = false; W.pl.mini(false); clearInterval(W.mbT); page.classList.remove('lc-hasmini');
+    phHost.classList.remove('mini');
+    requestAnimationFrame(function () { placeFull(true); });
+  }
+  function closeMini() {
+    if (!W) return;
+    var h = phHost; h.classList.add('anim'); h.style.opacity = '0'; h.style.transform = 'translateY(30px)';
+    var w = W; W = null; w.save(); clearInterval(w.mbT); page.classList.remove('lc-hasmini');
+    setTimeout(function () { w.destroy(); h.classList.remove('mini', 'anim'); h.style.opacity = ''; h.style.transform = ''; h.style.display = 'none'; }, 260);
+  }
   function vWatch(c) {
     var L = D.L[c.l];
     if (W && W.lid !== c.l) { W.save(); W.destroy(); W = null; }
-    if (W) return;
     body.innerHTML = '';
     if (!L) { body.style.padding = '14px'; body.append(head('المحاضرة', '')); body.append(empty('🎬', 'هذه المحاضرة غير متوفرة.')); return; }
     body.style.padding = '';
     var T = D.T[L.tc], M = D.M[L.m];
-    var wrap = el('div', 'lc-w'), plBox = el('div', ''), ws = el('div', 'lc-ws');
-    wrap.append(plBox, ws); body.append(wrap);
-    var h = getHist(L.id), start = 0;
-    if (pendingSeek != null) { start = pendingSeek; pendingSeek = null; }
-    else if (h && h.s > 15 && (!h.d || h.s < h.d - 20)) start = h.s;
-    hitView(L.id);
-    var self = { lid: L.id };
+    var wrap = el('div', 'lc-w'), spacer = el('div', 'lc-plsp'), ws = el('div', 'lc-ws');
+    wrap.append(spacer, ws); body.append(wrap);
     var sugg = suggestions(L);
     var nextL = sugg.length && sugg[0].next ? sugg[0].L : null;
-    var pl = Player(plBox, L, {
-      start: start,
-      onTime: function (s, d, now) { if (d > 0) saveHist(L.id, s, d, now); },
-      next: function () { return nextL; }
-    });
-    if (start > 0) setTimeout(function () { toast('نكمل من ' + fmt(start)); }, 600);
-    self.save = function () { var p = pl.phase(); if (p === 'main' || p === 'ended') { var d = pl.dur(); if (d > 0) saveHist(L.id, Math.min(pl.cur(), d), d, true); } };
-    self.destroy = function () { pl.destroy(); };
+    var host = getHost(); host.style.display = '';
+    if (!W) {
+      var h = getHist(L.id), start = 0;
+      if (pendingSeek != null) { start = pendingSeek; pendingSeek = null; }
+      else if (h && h.s > 15 && (!h.d || h.s < h.d - 20)) start = h.s;
+      hitView(L.id);
+      var box = host.querySelector('.lc-plw'); box.innerHTML = ''; var plBox = el('div', ''); box.append(plBox);
+      host.classList.remove('mini');
+      var pl0 = Player(plBox, L, {
+        start: start,
+        onTime: function (s, d, now) { if (d > 0) saveHist(L.id, s, d, now); },
+        next: function () { return W && W.nextL; }
+      });
+      if (start > 0) setTimeout(function () { toast('نكمل من ' + fmt(start)); }, 600);
+      W = { lid: L.id, L: L, pl: pl0, gen: 0, mini: false };
+      W.save = function () { var p = pl0.phase(); if (p === 'main' || p === 'ended') { var d = pl0.dur(); if (d > 0) saveHist(L.id, Math.min(pl0.cur(), d), d, true); } };
+      W.destroy = function () { pl0.destroy(); clearInterval(W && W.mbT); };
+      requestAnimationFrame(function () { placeFull(false); });
+    } else if (W.mini) { requestAnimationFrame(function () { expand(); }); }
+    else requestAnimationFrame(function () { placeFull(false); });
+    W.nextL = nextL;
+    var self = W, gen = ++W.gen, pl = W.pl;
+    function live() { return W === self && self.gen === gen && !self.mini; }
     /* المعلومات */
     ws.innerHTML = '<h1 class="lc-wt">' + esc(L.t) + '</h1><div class="lc-wm"><span class="vc">' + viewsTxt(views(L.id)) + '</span>' + (L.at ? '<span>' + ago(L.at) + '</span>' : '') + (M ? '<span>' + esc(M.n) + '</span>' : '') + (L.num ? '<span>المحاضرة ' + L.num + '</span>' : '') + '</div>';
     if (T) {
@@ -7028,7 +7162,7 @@ html.theme-light .lc-tab.on{color:#fff}
       acts.append(lk, lt, rv, nt);
     };
     self.paintActs();
-    rest('likes/' + L.id + '?shallow=true').then(function (v) { v = v || {}; likeN = Object.keys(v).length; liked = !!(user && v[user.uid]); likesLoaded = true; if (W === self) self.paintActs(); }).catch(function () { likesLoaded = true; if (W === self) self.paintActs(); });
+    rest('likes/' + L.id + '?shallow=true').then(function (v) { v = v || {}; likeN = Object.keys(v).length; liked = !!(user && v[user.uid]); likesLoaded = true; if (live()) self.paintActs(); }).catch(function () { likesLoaded = true; if (live()) self.paintActs(); });
     /* الملاحظات */
     self.paintNotes = function () {
       var ns = user ? noteItems(L.id) : [];
@@ -7123,7 +7257,7 @@ html.theme-light .lc-tab.on{color:#fff}
     function openPanel(focus) {
       if (panel) return;
       var pn = el('div', 'lc-cpn');
-      pn.style.top = plBox.offsetHeight + 'px';
+      pn.style.top = spacer.offsetHeight + 'px';
       pn.innerHTML = '<div class="hd"><b>التعليقات</b><small class="cnt"></small><button class="lc-chip srt" type="button"></button><button class="cls" type="button" aria-label="إغلاق">' + I.x + '</button></div><div class="ls"></div>';
       var ls = pn.querySelector('.ls'), srt = pn.querySelector('.srt');
       var cmp = null, ta = null, sb = null;
@@ -7196,7 +7330,7 @@ html.theme-light .lc-tab.on{color:#fff}
     var uFetchT = 0;
     function fetchUsers(ids) {
       var need = []; ids.forEach(function (u) { if (u && !UC[u] && !UCq[u] && need.indexOf(u) < 0) need.push(u); });
-      need.slice(0, 40).forEach(function (u) { UCq[u] = 1; rest('users/' + u).then(function (p) { UC[u] = p || { n: '' }; clearTimeout(uFetchT); uFetchT = setTimeout(function () { if (W === self) paintComments(); }, 120); }).catch(function () {}); });
+      need.slice(0, 40).forEach(function (u) { UCq[u] = 1; rest('users/' + u).then(function (p) { UC[u] = p || { n: '' }; clearTimeout(uFetchT); uFetchT = setTimeout(function () { if (live()) paintComments(); }, 120); }).catch(function () {}); });
     }
     /* الاقتراحات */
     var sg = el('div', ''); ws.append(sg);
@@ -7204,7 +7338,6 @@ html.theme-light .lc-tab.on{color:#fff}
       sg.append(sec('مقترحات'));
       sugg.slice(0, 15).forEach(function (x, i) { sg.append(vcard(x.L, 'side', i)); });
     }
-    W = self;
   }
   var UC = {}, UCq = {};
   function suggestions(L) {
