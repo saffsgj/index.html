@@ -30,7 +30,7 @@
   <script>
     /* تحديث تلقائي: إذا كانت هذه نسخة قديمة محفوظة (مثلاً داخل التطبيق) يجلب أحدث نسخة من الموقع ويعيد التحميل مرة واحدة.
        عند كل تعديل على الملف غيّر رقم الإصدار هنا. */
-    window.APP_BUILD = '2026-12-25-9';
+    window.APP_BUILD = '2026-12-26-1';
     (function () {
       try {
         if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
@@ -4126,6 +4126,14 @@
       };
       document.addEventListener('visibilitychange', () => { if (!db) return; try { if (document.hidden) pauseNet(); else if (active) resumeNet(); } catch (e) {} });
 
+      /* ===== جسر لحسابات الدردشة يستخدمه البث المباشر ===== */
+      window.__chatBridge = {
+        ok: () => !!CFG_OK,
+        me: () => ({ uid: myUid, name: registered ? name : '', avatar: registered ? avatar : '', registered: !!registered }),
+        start: () => { if (!CFG_OK) return false; boot(); if (!active) { try { db.goOnline(); } catch (e) {} } return true; },
+        join: () => { if (!CFG_OK) return false; boot(); try { db.goOnline(); } catch (e) {} if (!registered && booted && auth && auth.currentUser === null) showJoin(); else if (!registered && myUid) showJoin(); return true; },
+        idle: () => { if (!active) pauseNet(); }
+      };
       $('chat-join-file').addEventListener('change', async e => {
         const f = e.target.files && e.target.files[0]; if (!f) return;
         try { pending = await resize(f); paintJoin(); } catch(x) { toast('تعذّر قراءة الصورة'); }
@@ -4693,70 +4701,105 @@
 
 <!-- ===================== البث المباشر (صفحة الطلاب) ===================== -->
 <style>
+/* بطاقة الرئيسية */
 #lv-card{position:relative;display:none;width:100%;margin-top:1.5rem;height:178px;border-radius:1.5rem;overflow:hidden;cursor:pointer;text-align:right;font-family:inherit;color:#fff;padding:0;
   border:1px solid rgba(244,63,94,.45);background:#0f172a;box-shadow:0 12px 34px rgba(225,29,72,.22),inset 0 0 0 1px rgba(255,255,255,.03);animation:lvIn .45s ease;-webkit-tap-highlight-color:transparent}
 #lv-card.on{display:block}
 #lv-card:active{transform:scale(.985)}
-#lv-card .lv-bgimg{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(18px) saturate(1.3);opacity:.45;animation:lvKen 14s ease-in-out infinite alternate;transition:background-image .8s}
+#lv-card .lv-bgimg{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(18px) saturate(1.3);opacity:.45;animation:lvKen 14s ease-in-out infinite alternate}
 #lv-card .lv-shade{position:absolute;inset:0;background:linear-gradient(270deg,rgba(15,23,42,.15) 0%,rgba(15,23,42,.75) 45%,rgba(15,23,42,.94) 100%)}
 #lv-card .lv-glow{position:absolute;width:160px;height:160px;border-radius:50%;background:rgba(244,63,94,.28);filter:blur(40px);top:-60px;left:-40px;pointer-events:none}
 #lv-card .lv-thumb{position:absolute;top:12px;bottom:12px;right:12px;width:86px;border-radius:16px;overflow:hidden;background:linear-gradient(160deg,#1e293b,#0b1220);box-shadow:0 0 0 2px rgba(244,63,94,.85),0 0 22px rgba(244,63,94,.45)}
 #lv-card .lv-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease;animation:lvKen 9s ease-in-out infinite alternate}
 #lv-card .lv-thumb img.show{opacity:1}
-#lv-card .lv-thumb .lv-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;animation:lvBlink 1.6s infinite}
+#lv-card .lv-thumb .lv-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#lv-card .lv-thumb .lv-ph i{width:26px;height:26px;border-radius:50%;background:#f43f5e;box-shadow:0 0 0 0 rgba(244,63,94,.7);animation:lvRing 1.4s infinite}
 #lv-card .lv-thumb .lv-live{position:absolute;top:6px;right:6px;z-index:2;background:#e11d48;color:#fff;font-size:9px;font-weight:900;padding:2px 6px;border-radius:5px;letter-spacing:.4px}
-#lv-card .lv-eq{position:absolute;bottom:7px;left:7px;z-index:2;display:flex;align-items:flex-end;gap:2px;height:14px}
-#lv-card .lv-eq i{width:3px;background:#fff;border-radius:2px;animation:lvEq .9s ease-in-out infinite}
-#lv-card .lv-eq i:nth-child(2){animation-delay:.2s}#lv-card .lv-eq i:nth-child(3){animation-delay:.45s}#lv-card .lv-eq i:nth-child(4){animation-delay:.1s}
+.lv-eq{display:flex;align-items:flex-end;gap:2px;height:14px}
+.lv-eq i{width:3px;background:#fff;border-radius:2px;animation:lvEq .9s ease-in-out infinite}
+.lv-eq i:nth-child(2){animation-delay:.2s}.lv-eq i:nth-child(3){animation-delay:.45s}.lv-eq i:nth-child(4){animation-delay:.1s}
+#lv-card .lv-eq{position:absolute;bottom:7px;left:7px;z-index:2}
 #lv-card .lv-info{position:absolute;top:0;bottom:0;right:112px;left:14px;display:flex;flex-direction:column;justify-content:center;gap:7px}
 #lv-card .lv-tag{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:rgba(225,29,72,.18);border:1px solid rgba(244,63,94,.5);color:#fda4af;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px}
-#lv-card .lv-dot{width:7px;height:7px;border-radius:50%;background:#f43f5e;box-shadow:0 0 0 0 rgba(244,63,94,.7);animation:lvRing 1.4s infinite}
+#lv-card .lv-dot{width:7px;height:7px;border-radius:50%;background:#f43f5e;animation:lvRing 1.4s infinite}
 #lv-card .lv-ttl{font-size:16px;font-weight:900;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 6px rgba(0,0,0,.5)}
 #lv-card .lv-meta{font-size:12px;color:#cbd5e1;font-weight:600}
 #lv-card .lv-go{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:2px;background:linear-gradient(135deg,#f43f5e,#e11d48);color:#fff;font-size:12.5px;font-weight:900;padding:7px 16px;border-radius:999px;box-shadow:0 6px 16px rgba(225,29,72,.4)}
 @keyframes lvKen{from{transform:scale(1.02) translate(0,0)}to{transform:scale(1.14) translate(-3%,2%)}}
 @keyframes lvEq{0%,100%{height:4px}50%{height:14px}}
-@keyframes lvRing{70%{box-shadow:0 0 0 7px rgba(244,63,94,0)}100%{box-shadow:0 0 0 0 rgba(244,63,94,0)}}
-#lv-ov.hide{display:none!important}
-@keyframes lvBlink{50%{opacity:.25}}
+@keyframes lvRing{0%{box-shadow:0 0 0 0 rgba(244,63,94,.7)}70%{box-shadow:0 0 0 8px rgba(244,63,94,0)}100%{box-shadow:0 0 0 0 rgba(244,63,94,0)}}
 @keyframes lvIn{from{transform:translateY(-8px);opacity:0}}
-#lv-ov{position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;align-items:center;justify-content:center;font-family:inherit;color:#fff;overscroll-behavior:contain}
-#lv-stage{position:relative;height:100%;width:100%;max-width:calc(100vh * 9 / 16);max-width:calc(100dvh * 9 / 16);overflow:hidden;background:#000}
-#lv-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
-#lv-top{position:absolute;top:0;inset-inline:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 30px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
-#lv-top .lv-b{background:#e11d48;color:#fff;font-size:11px;font-weight:900;padding:3px 8px;border-radius:6px;letter-spacing:.5px;flex:none}
-#lv-top .lv-v{background:rgba(0,0,0,.45);font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;flex:none;direction:ltr}
-#lv-top .lv-t{flex:1;min-width:0;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-#lv-x{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+@keyframes lvSpin{to{transform:rotate(360deg)}}
+
+/* شاشة البث */
+#lv-ov{position:fixed;left:0;right:0;top:0;height:100vh;z-index:2147483000;background:#000;display:flex;justify-content:center;font-family:inherit;color:#fff;overscroll-behavior:contain;touch-action:manipulation}
+#lv-ov.hide{display:none!important}
+#lv-stage{position:relative;height:100%;width:100%;max-width:calc(var(--lvh,100vh) * 9 / 16);overflow:hidden;background:#05070d}
+#lv-bgl{position:absolute;inset:-30px;background:#0b1220 center/cover no-repeat;filter:blur(28px) brightness(.55) saturate(1.2);transform:scale(1.1);transition:opacity .6s}
+#lv-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:transparent;opacity:0;transition:opacity .45s}
+#lv-vid.on{opacity:1}
+#lv-top{position:absolute;top:0;inset-inline:0;z-index:3;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 34px;background:linear-gradient(rgba(0,0,0,.6),transparent)}
+.lv-hd{display:flex;align-items:center;gap:9px}
+.lv-hav{flex:none;width:40px;height:40px;border-radius:50%;padding:2px;background:linear-gradient(135deg,#f43f5e,#fb923c)}
+.lv-hav span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#0f172a;border:2px solid #0f172a;font-size:15px;font-weight:900;color:#7dd3fc}
+.lv-hi{flex:1;min-width:0}
+.lv-hi b{display:block;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.lv-hi small{display:flex;align-items:center;gap:6px;font-size:11px;color:#e2e8f0;font-weight:700;margin-top:1px}
+.lv-badge{background:#e11d48;color:#fff;font-size:10px;font-weight:900;padding:1px 7px;border-radius:5px;letter-spacing:.4px}
+.lv-chip{background:rgba(0,0,0,.45);color:#fff;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;direction:ltr;flex:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#lv-x{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+#lv-pin{display:none;margin-top:10px;align-items:center;gap:8px;background:rgba(15,23,42,.7);border:1px solid rgba(251,191,36,.45);border-radius:14px;padding:7px 10px;font-size:12.5px;line-height:1.6;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#lv-pin.on{display:flex}
+#lv-pin .t{flex:1;min-width:0;word-break:break-word}
+#lv-pin .t small{display:block;color:#fbbf24;font-weight:800;font-size:10.5px}
 #lv-mid{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:30px;font-size:14px;line-height:1.9;color:#e2e8f0;pointer-events:none}
 #lv-mid button{pointer-events:auto}
-.lv-spin{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:lvSpin .9s linear infinite}
-@keyframes lvSpin{to{transform:rotate(360deg)}}
-#lv-snd{position:absolute;z-index:4;top:calc(env(safe-area-inset-top,0px) + 62px);left:12px;border:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-family:inherit;font-size:12px;font-weight:800;padding:7px 12px;cursor:pointer}
-#lv-bot{position:absolute;bottom:0;inset-inline:0;z-index:3;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(transparent,rgba(0,0,0,.6) 40%)}
-#lv-cms{max-height:38vh;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding-top:40px;-webkit-mask-image:linear-gradient(transparent,#000 30%);mask-image:linear-gradient(transparent,#000 30%)}
-.lv-c{align-self:flex-start;max-width:88%;background:rgba(0,0,0,.35);font-size:13px;line-height:1.6;padding:5px 11px;border-radius:15px;word-break:break-word;animation:lvIn .25s ease}
-.lv-c b{color:#fcd34d;font-weight:800;margin-inline-end:6px}
-.lv-c.adm{background:rgba(14,165,233,.28)}
-.lv-c.adm b{color:#7dd3fc}
-#lv-form{display:flex;gap:8px;margin-top:10px}
-#lv-in{flex:1;min-width:0;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:11px 16px;font-family:inherit;font-size:14px;outline:none}
-#lv-in::placeholder{color:rgba(255,255,255,.6)}
-#lv-send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#f43f5e,#e11d48);color:#fff;font-size:18px;cursor:pointer}
-#lv-send:disabled{opacity:.5}
-#lv-closed{font-size:12px;color:rgba(255,255,255,.7);text-align:center;padding:10px 0 2px}
+.lv-spin{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.16);border-top-color:#f43f5e;animation:lvSpin .9s linear infinite}
 .lv-btn{border:0;border-radius:999px;background:#fff;color:#0f172a;font-family:inherit;font-weight:900;font-size:14px;padding:10px 22px;cursor:pointer}
-#lv-name{position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
-#lv-name .lv-sh{width:100%;background:#0f172a;border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px);border-top:1px solid #1e293b}
+#lv-side{position:absolute;left:10px;z-index:4;display:flex;flex-direction:column;gap:14px;align-items:center;transition:bottom .2s}
+#lv-side button{border:0;background:none;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit;padding:0}
+#lv-side button i{font-style:normal;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:rgba(0,0,0,.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#lv-side button small{font-size:10.5px;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#lv-like i{color:#fb7185}
+#lv-like.pop i{animation:lvPop .3s ease}
+@keyframes lvPop{50%{transform:scale(1.25)}}
+#lv-bot{position:absolute;bottom:0;inset-inline:0;z-index:3;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:linear-gradient(transparent,rgba(0,0,0,.65) 45%);will-change:transform}
+#lv-cms{max-height:min(36vh,300px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:40px 58px 0 0;-webkit-mask-image:linear-gradient(transparent,#000 30%);mask-image:linear-gradient(transparent,#000 30%)}
+.lv-c{align-self:flex-start;max-width:100%;display:flex;gap:7px;align-items:flex-start;font-size:13px;line-height:1.6;animation:lvIn .25s ease}
+.lv-c .b{background:rgba(0,0,0,.36);padding:5px 11px;border-radius:16px;word-break:break-word;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.lv-c b{color:#fcd34d;font-weight:800;margin-inline-end:6px}
+.lv-c.adm .b{background:rgba(14,165,233,.3)}
+.lv-c.adm b{color:#7dd3fc}
+.lv-c.me b{color:#86efac}
+.lv-av{flex:none;width:26px;height:26px;border-radius:50%;background:#334155 center/cover no-repeat;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff;margin-top:2px}
+#lv-form{display:flex;align-items:flex-end;gap:8px;margin-top:10px}
+#lv-in{flex:1;min-width:0;border:1px solid rgba(255,255,255,.16);background:rgba(13,14,15,.72);color:#f1f2f3;border-radius:22px;padding:11px 16px;font-family:inherit;font-size:16px;line-height:1.4;outline:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#lv-in:focus{border-color:#68a6d2}
+#lv-in::placeholder{color:rgba(228,230,232,.6)}
+#lv-send{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#68a6d2;color:#0c1822;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s}
+#lv-send:active{transform:scale(.95)}
+#lv-send:disabled{opacity:.55}
+#lv-closed{font-size:12px;color:rgba(255,255,255,.75);text-align:center;padding:10px 0 2px}
+#lv-name{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+#lv-name .lv-sh{width:100%;background:#0d0e0f;border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px);border-top:1px solid #26292c}
 #lv-name h4{margin:0 0 10px;font-size:15px;font-weight:900}
-#lv-name input{width:100%;box-sizing:border-box;border:1px solid #334155;background:#020617;color:#fff;border-radius:14px;padding:12px 14px;font-family:inherit;font-size:15px;outline:none;margin-bottom:10px}
-#lv-toast{position:absolute;z-index:7;top:40%;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.92);border:1px solid #334155;border-radius:14px;padding:9px 16px;font-size:13px;font-weight:700;max-width:85%;text-align:center}
+#lv-name input{width:100%;box-sizing:border-box;border:1px solid #26292c;background:#000;color:#fff;border-radius:16px;padding:12px 14px;font-family:inherit;font-size:16px;outline:none;margin-bottom:10px}
+#lv-chatwrap{position:absolute;inset:0;z-index:9;background:#000}
+#lv-chatwrap>#lv-cwx{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;z-index:50;width:38px;height:38px;border-radius:50%;border:0;background:#17191b;color:#fff;font-size:20px;cursor:pointer}
+#lv-toast{position:absolute;z-index:10;top:42%;left:50%;transform:translateX(-50%);background:rgba(13,14,15,.94);border:1px solid #26292c;border-radius:14px;padding:9px 16px;font-size:13px;font-weight:700;max-width:85%;text-align:center}
+.lv-heart{position:absolute;z-index:5;pointer-events:none;transition:transform 2.2s ease-out,opacity 2.2s ease-out}
 </style>
 <script>
 (function () {
   'use strict';
   /* مشروع Firebase الخاص بالبث (live-c4d78) */
+  var FB_LIVE = { apiKey: 'AIzaSyByImnauzTIqnVAJDd0E40Kwg06iUTnFN0', authDomain: 'live-c4d78.firebaseapp.com', projectId: 'live-c4d78', storageBucket: 'live-c4d78.firebasestorage.app', messagingSenderId: '969155931022', appId: '1:969155931022:web:56e1b52eb231c8f598d2df' };
   var LIVE_DB = ['https://live-c4d78-default-rtdb.europe-west1.firebasedatabase.app', 'https://live-c4d78-default-rtdb.firebaseio.com', 'https://live-c4d78-default-rtdb.asia-southeast1.firebasedatabase.app'];
+  var ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  var WANT_OPEN = /[?&]live\b/.test(location.search);
+  if (!window.RTCPeerConnection || !window.fetch) return;
+
   var BASE = null;
   function findDb() {
     if (BASE) return Promise.resolve(BASE);
@@ -4774,33 +4817,41 @@
       })();
     });
   }
-  var ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
-  var WANT_OPEN = /[?&]live\b/.test(location.search);
-  if (!window.RTCPeerConnection || !window.fetch) return;
-
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   var VID = 'v' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   function get(p) { return findDb().then(function (b) { return fetch(b + p, { cache: 'no-store' }); }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
-  function send(p, body, method) {
-    return findDb().then(function (b) { return fetch(b + p, { method: method || 'PUT', body: JSON.stringify(body) }); })
+  function send(p, body, method, tok) {
+    return findDb().then(function (b) { return fetch(b + p + (tok ? (p.indexOf('?') < 0 ? '?' : '&') + 'auth=' + encodeURIComponent(tok) : ''), { method: method || 'PUT', body: JSON.stringify(body) }); })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j && j.error || ('HTTP ' + r.status)); e.status = r.status; throw e; } return j; }); });
   }
   function el(tag, attrs, html) { var e = document.createElement(tag); if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
+  var COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#ef4444'];
+  var users = {}, usersAsked = {};
+  function avHtml(u, n) {
+    var p = u && users[u] && users[u].p;
+    if (p && /^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(p)) return '<span class="lv-av" style="background-image:url(\'' + esc(p) + '\')"></span>';
+    var s = String(n || '?').trim(), c = COLORS[(s.charCodeAt(0) || 0) % COLORS.length];
+    return '<span class="lv-av" style="background:' + c + '">' + esc(s.charAt(0) || '?') + '</span>';
+  }
+  function needUser(u) {
+    if (!u || users[u] || usersAsked[u]) return; usersAsked[u] = 1;
+    get('/users/' + encodeURIComponent(u) + '.json').then(function (v) { if (v) { users[u] = v; renderCm(); } }).catch(function () {});
+  }
 
   /* ---------- الحالة ---------- */
-  var st = null, live = false, lastHb = null, hbSeen = 0, hbFresh = false, pollT = null;
+  var st = null, live = false, lastHb = null, hbSeen = 0, hbFresh = false, pollT = null, clockOff = 0, lastLk = null;
   function isLive(s) {
     if (!s || !s.on) return false;
-    if (s.hb !== lastHb) { var first = lastHb === null; lastHb = s.hb; hbSeen = Date.now(); hbFresh = !first || Math.abs(Date.now() - (+s.hb || 0)) < 5 * 60000; }
+    if (s.hb !== lastHb) { var first = lastHb === null; lastHb = s.hb; hbSeen = Date.now(); clockOff = (+s.hb || Date.now()) - Date.now(); hbFresh = !first || Math.abs(Date.now() - (+s.hb || 0)) < 5 * 60000; }
     return hbFresh && Date.now() - hbSeen < 75000;
   }
   function sessKey(s) { return s ? [s.id, s.mode, s.sid].join('|') : ''; }
   function poll() {
     clearTimeout(pollT);
     if (document.hidden && !open) { pollT = setTimeout(poll, 30000); return; }
-    get('/state.json').then(apply).catch(function () {}).then(function () { pollT = setTimeout(poll, open ? 6000 : 25000); });
+    get('/state.json').then(apply).catch(function () {}).then(function () { pollT = setTimeout(poll, open ? 5000 : 25000); });
   }
   function apply(s) {
     var was = live, oldKey = sessKey(st);
@@ -4808,31 +4859,31 @@
     card();
     if (!open) { if (live && WANT_OPEN) { WANT_OPEN = false; openLive(); } return; }
     if (!live) { ended(); return; }
-    $('lv-tt').textContent = s.title || 'بث مباشر';
-    $('lv-vc').textContent = '👁 ' + (+s.vc || 0);
+    head();
+    if (s.lk != null) { var lk = +s.lk || 0; if (lastLk != null && lk > lastLk + myLikesSent) hearts(Math.min(8, lk - lastLk - myLikesSent)); lastLk = lk; myLikesSent = 0; $('lv-lkn').textContent = fmtN(Math.max(lk, localLk)); }
     commentsUi();
     if (!was || sessKey(s) !== oldKey || !pc) connect();
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  function fmtN(n) { n = +n || 0; return n >= 1000 ? (Math.round(n / 100) / 10) + 'K' : String(n); }
 
-  /* ---------- بطاقة البث في الرئيسية ---------- */
-  var cardEl = null, thumbT = null, thumbAt = null, imgA = null, imgB = null;
+  /* ---------- بطاقة الرئيسية ---------- */
+  var cardEl = null, thumbT = null, thumbAt = null, thumbD = '', imgA = null, imgB = null;
   function card() {
     if (!cardEl) {
       var home = document.getElementById('page-home');
-      var grid = home && home.querySelector('.grid.grid-cols-2');
       if (!home) return;
+      var grid = home.querySelector('.grid.grid-cols-2');
       cardEl = el('button', { id: 'lv-card', type: 'button', 'aria-label': 'البث المباشر' },
         '<div class="lv-bgimg"></div><div class="lv-shade"></div><div class="lv-glow"></div>' +
-        '<div class="lv-thumb"><div class="lv-ph">🎥</div><img alt=""><img alt=""><span class="lv-live">LIVE</span><span class="lv-eq"><i></i><i></i><i></i><i></i></span></div>' +
+        '<div class="lv-thumb"><div class="lv-ph"><i></i></div><img alt=""><img alt=""><span class="lv-live">LIVE</span><span class="lv-eq"><i></i><i></i><i></i><i></i></span></div>' +
         '<div class="lv-info"><span class="lv-tag"><i class="lv-dot"></i>بث مباشر الآن</span><div class="lv-ttl"></div><div class="lv-meta"></div><span class="lv-go">▶ شاهد الآن</span></div>');
       cardEl.onclick = openLive;
       if (grid && grid.parentNode) grid.parentNode.insertBefore(cardEl, grid); else home.appendChild(cardEl);
       var imgs = cardEl.querySelectorAll('.lv-thumb img'); imgA = imgs[0]; imgB = imgs[1];
     }
-    var show = live;
-    cardEl.classList.toggle('on', show);
-    if (show) {
+    cardEl.classList.toggle('on', live);
+    if (live) {
       cardEl.querySelector('.lv-ttl').textContent = st.title || 'بث مباشر مع منصة منقذ المهني';
       var n = +st.vc || 0;
       cardEl.querySelector('.lv-meta').textContent = n ? ('👁 ' + n + ' يشاهدون الآن') : 'انضم للبث وعلّق مباشرة';
@@ -4844,35 +4895,41 @@
     var r = cardEl.getBoundingClientRect();
     return r.height > 0 && r.bottom > 0 && r.top < (window.innerHeight || 800);
   }
-  /* صورة من البث تتحدث كل 10 ثواني (فقط والبطاقة ظاهرة) */
-  function thumb() {
+  function thumb(force) {
     clearTimeout(thumbT);
     if (!live) { thumbT = null; return; }
     thumbT = setTimeout(thumb, 10000);
-    if (!cardVisible() && thumbAt) return;
+    if (!force && !cardVisible() && thumbAt) return;
     get('/thumb.json').then(function (t) {
       if (!t || !t.d || t.t === thumbAt || !/^data:image\/(jpeg|webp|png);base64,/.test(t.d)) return;
-      thumbAt = t.t;
+      thumbAt = t.t; thumbD = t.d;
       var nxt = imgA.classList.contains('show') ? imgB : imgA, cur = nxt === imgA ? imgB : imgA;
       nxt.onload = function () { nxt.classList.add('show'); cur.classList.remove('show'); cardEl.querySelector('.lv-ph').style.display = 'none'; };
       nxt.src = t.d;
       cardEl.querySelector('.lv-bgimg').style.backgroundImage = 'url("' + t.d + '")';
+      if (open && $('lv-bgl')) $('lv-bgl').style.backgroundImage = 'url("' + t.d + '")';
     }).catch(function () {});
   }
   window.addEventListener('scroll', function () { if (live && cardVisible() && !thumbAt) thumb(); }, { passive: true });
 
   /* ---------- شاشة البث ---------- */
-  var ov = null, open = false, pc = null, ms = null, vid = null, retryT = null, hbT = null, cmT = null, tries = 0, popWanted = false;
+  var ov = null, open = false, pc = null, ms = null, vid = null, retryT = null, hbT = null, cmT = null, tmT = null, tries = 0, popWanted = false, baseH = 0, metaOld = null;
+  var SEND_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
   function buildOv() {
     if (ov) return;
     ov = el('div', { id: 'lv-ov', 'class': 'hide', role: 'dialog', 'aria-label': 'البث المباشر' },
       '<div id="lv-stage">' +
-        '<video id="lv-vid" playsinline autoplay webkit-playsinline></video>' +
-        '<div id="lv-top"><span class="lv-b">مباشر</span><span class="lv-v" id="lv-vc">👁 0</span><span class="lv-t" id="lv-tt"></span><button id="lv-x" type="button" aria-label="إغلاق">×</button></div>' +
-        '<button id="lv-snd" type="button" class="hide" style="display:none">🔇 اضغط لتشغيل الصوت</button>' +
+        '<div id="lv-bgl"></div>' +
+        '<video id="lv-vid" playsinline autoplay webkit-playsinline poster="' + BLANK + '"></video>' +
+        '<div id="lv-top"><div class="lv-hd"><span class="lv-hav"><span>م</span></span><div class="lv-hi"><b id="lv-tt"></b><small><span class="lv-badge">مباشر</span><span id="lv-tm"></span></small></div>' +
+          '<span class="lv-chip" id="lv-vc">👁 0</span><button id="lv-x" type="button" aria-label="إغلاق">×</button></div>' +
+          '<div id="lv-pin"></div></div>' +
         '<div id="lv-mid"></div>' +
+        '<div id="lv-side"><button id="lv-like" type="button" aria-label="إعجاب"><i>❤</i><small id="lv-lkn">0</small></button>' +
+          '<button id="lv-share" type="button" aria-label="مشاركة"><i>↗</i><small>مشاركة</small></button>' +
+          '<button id="lv-snd" type="button" aria-label="الصوت"><i>🔊</i><small>الصوت</small></button></div>' +
         '<div id="lv-bot"><div id="lv-cms"></div>' +
-          '<div id="lv-form"><input id="lv-in" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="اكتب تعليقاً…"><button id="lv-send" type="button" aria-label="إرسال">➤</button></div>' +
+          '<div id="lv-form"><input id="lv-in" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="اكتب تعليقاً…"><button id="lv-send" type="button" aria-label="إرسال">' + SEND_SVG + '</button></div>' +
           '<div id="lv-closed" style="display:none">🔒 التعليقات مغلقة حالياً</div>' +
         '</div>' +
       '</div>');
@@ -4881,80 +4938,116 @@
     $('lv-x').onclick = function () { closeLive(false); };
     $('lv-send').onclick = sendComment;
     $('lv-in').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); sendComment(); } };
-    $('lv-snd').onclick = function () { vid.muted = false; vid.play().catch(function () {}); sndBtn(); };
+    $('lv-in').addEventListener('focus', function () { prepIdentity(); setTimeout(kb, 250); });
+    $('lv-in').addEventListener('blur', function () { setTimeout(kb, 150); });
+    $('lv-snd').onclick = function () { vid.muted = !vid.muted; if (!vid.muted) vid.play().catch(function () {}); sndBtn(); };
+    $('lv-like').onclick = like;
+    $('lv-share').onclick = share;
     vid.addEventListener('volumechange', sndBtn);
-    vid.addEventListener('playing', function () { if (pc) mid(''); });
+    vid.addEventListener('playing', function () { if (pc && vid.videoWidth) { vid.classList.add('on'); mid(''); } });
+    vid.addEventListener('resize', function () { if (vid.videoWidth && !vid.paused) { vid.classList.add('on'); mid(''); } });
+    if (window.visualViewport) { visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); }
+    window.addEventListener('resize', function () { if (!open) return; if (window.innerHeight > baseH || Math.abs(window.innerWidth - lastW) > 60) setBase(); kb(); });
   }
-  function sndBtn() { var b = $('lv-snd'); b.style.display = vid.muted && vid.srcObject ? '' : 'none'; }
+  var lastW = 0;
+  function setBase() { baseH = window.innerHeight; lastW = window.innerWidth; ov.style.height = baseH + 'px'; ov.style.setProperty('--lvh', baseH + 'px'); }
+  /* لوحة المفاتيح: المشغل يبقى بحجمه، والشريط يطلع فوق الكيبورد */
+  function kb() {
+    if (!open) return;
+    var vv = window.visualViewport, k = 0;
+    if (vv) k = Math.max(0, baseH - (vv.height + vv.offsetTop));
+    if (k < 60) k = 0;
+    $('lv-bot').style.transform = k ? 'translateY(-' + k + 'px)' : '';
+    $('lv-side').style.bottom = (k ? k + 90 : 92) + 'px';
+    $('lv-side').style.opacity = k ? '0' : '1';
+  }
+  function setMeta(on) {
+    var m = document.querySelector('meta[name=viewport]'); if (!m) return;
+    if (on) { metaOld = m.getAttribute('content'); if (!/interactive-widget/.test(metaOld)) m.setAttribute('content', metaOld + ', interactive-widget=overlays-content'); }
+    else if (metaOld != null) { m.setAttribute('content', metaOld); metaOld = null; }
+  }
+  function sndBtn() { var b = $('lv-snd'); b.querySelector('i').textContent = vid.muted ? '🔇' : '🔊'; b.querySelector('small').textContent = vid.muted ? 'تشغيل الصوت' : 'الصوت'; }
   function mid(html) { $('lv-mid').innerHTML = html; }
-  function toast(m) { var t = $('lv-toast'); if (t) t.remove(); t = el('div', { id: 'lv-toast' }, esc(m)); $('lv-stage').appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
+  function toast(m) { var t = $('lv-toast'); if (t) t.remove(); t = el('div', { id: 'lv-toast' }, esc(m)); $('lv-stage').appendChild(t); setTimeout(function () { t.remove(); }, 2800); }
+  function connecting(txt) {
+    vid.classList.remove('on');
+    mid('<div class="lv-spin"></div><div>' + esc(txt || 'جارِ الاتصال بالبث…') + '</div>');
+  }
+  function head() {
+    $('lv-tt').textContent = (st && st.title) || 'بث مباشر';
+    $('lv-vc').textContent = '👁 ' + fmtN((st && st.vc) || 0);
+    var p = st && st.pin, box = $('lv-pin');
+    box.classList.toggle('on', !!p);
+    if (p) { if (p.u) needUser(p.u); box.innerHTML = avHtml(p.u, p.n) + '<div class="t"><small>📌 مثبّت · ' + esc(p.n) + '</small>' + esc(p.t) + '</div>'; }
+  }
+  function tmTick() { if (!st || !st.at) return; var s = Math.max(0, Math.floor((Date.now() + clockOff - st.at) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; $('lv-tm').textContent = (h ? h + ':' : '') + (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
 
   function openLive() {
     buildOv();
     if (open) return;
-    open = true; ov.classList.remove('hide'); card();
+    open = true; ov.classList.remove('hide'); card(); setBase(); setMeta(true);
     try { history.pushState({ lv: 1, tab: (history.state && history.state.tab) || 'home' }, ''); } catch (e) {}
     document.documentElement.style.overflow = 'hidden';
-    /* تشغيل الفيديو بنفس لمسة المستخدم حتى يشتغل الصوت (خصوصاً آيفون) */
     ms = new MediaStream(); vid.srcObject = ms; vid.muted = false;
     var p = vid.play(); if (p && p.catch) p.catch(function () {});
-    $('lv-tt').textContent = (st && st.title) || 'بث مباشر';
-    $('lv-vc').textContent = '👁 ' + ((st && +st.vc) || 0);
-    cms = []; lastKey = null; renderCm();
-    commentsUi();
-    mid('<div class="lv-spin"></div><div>جارِ الاتصال بالبث…</div>');
+    sndBtn();
+    if (thumbD) $('lv-bgl').style.backgroundImage = 'url("' + thumbD + '")'; else thumb(true);
+    head(); tmTick(); clearInterval(tmT); tmT = setInterval(tmTick, 1000);
+    localLk = 0; lastLk = null; myLikesSent = 0; $('lv-lkn').textContent = fmtN(st && st.lk);
+    cms = []; lastKey = null; renderCm(); commentsUi(); kb();
+    connecting();
     heartbeat(); clearInterval(hbT); hbT = setInterval(heartbeat, 20000);
-    pollCm(true);
-    poll();
+    pollCm(true); poll();
     if (live) connect();
   }
   function closeLive(fromPop) {
     if (!open) return;
-    open = false; ov.classList.add('hide'); document.documentElement.style.overflow = '';
-    teardown(); clearInterval(hbT); clearTimeout(cmT); clearTimeout(retryT);
+    restoreChat();
+    open = false; ov.classList.add('hide'); document.documentElement.style.overflow = ''; setMeta(false);
+    teardown(); clearInterval(hbT); clearInterval(tmT); clearTimeout(cmT); clearTimeout(retryT); flushLikes();
     send('/viewers/' + VID + '.json', null, 'DELETE').catch(function () {});
     var n = $('lv-name'); if (n) n.remove();
+    try { $('lv-in').blur(); } catch (e) {}
     vid.srcObject = null; card();
     if (!fromPop) { popWanted = true; try { history.back(); } catch (e) { popWanted = false; } }
     poll();
   }
-  /* زر الرجوع في الهاتف يغلق البث فقط */
   window.addEventListener('popstate', function (e) {
     if (popWanted) { popWanted = false; e.stopImmediatePropagation(); return; }
-    if (open) { e.stopImmediatePropagation(); closeLive(true); }
+    if (open) { e.stopImmediatePropagation(); if (chatWrap && chatWrap.parentNode) { restoreChat(); try { history.pushState({ lv: 1 }, ''); } catch (x) {} return; } closeLive(true); }
   }, true);
 
   function ended() {
     teardown(); clearTimeout(retryT);
     mid('<div style="font-size:40px">👋</div><div><b>انتهى البث المباشر</b><br>شكراً لمتابعتك</div><button class="lv-btn" type="button" id="lv-endx">إغلاق</button>');
     var b = $('lv-endx'); if (b) b.onclick = function () { closeLive(false); };
-    $('lv-form').style.display = 'none'; $('lv-closed').style.display = 'none';
+    $('lv-form').style.display = 'none'; $('lv-closed').style.display = 'none'; $('lv-side').style.display = 'none'; $('lv-pin').classList.remove('on');
   }
   function teardown() {
     if (pc) { try { pc.close(); } catch (e) {} pc = null; }
     if (ms) ms.getTracks().forEach(function (t) { ms.removeTrack(t); });
-    sndBtn();
+    if (vid) vid.classList.remove('on');
   }
 
   /* ---------- الاتصال بالفيديو ---------- */
   function connect() {
     clearTimeout(retryT); teardown();
     if (!open || !live || !st) return;
+    $('lv-side').style.display = '';
     if (!vid.srcObject) vid.srcObject = ms;
-    mid('<div class="lv-spin"></div><div>جارِ الاتصال بالبث…</div>');
+    connecting();
     var myPc = new RTCPeerConnection({ iceServers: st.mode === 'sfu' ? [ICE[0]] : ICE, bundlePolicy: 'max-bundle' });
     pc = myPc;
     myPc.ontrack = function (e) {
       if (pc !== myPc) return;
       ms.addTrack(e.track);
       var p = vid.play();
-      if (p && p.catch) p.catch(function () { vid.muted = true; vid.play().catch(function () {}); sndBtn(); });
-      sndBtn();
+      if (p && p.catch) p.catch(function () { vid.muted = true; vid.play().catch(function () {}); sndBtn(); toast('اضغط 🔇 لتشغيل الصوت'); });
     };
     myPc.onconnectionstatechange = function () {
       if (pc !== myPc) return;
       var c = myPc.connectionState;
-      if (c === 'connected') { tries = 0; mid(''); }
+      if (c === 'connected') { tries = 0; if (vid.videoWidth) { vid.classList.add('on'); mid(''); } }
       else if (c === 'failed') retry();
       else if (c === 'disconnected') { clearTimeout(retryT); retryT = setTimeout(function () { if (pc === myPc && myPc.connectionState !== 'connected') retry(); }, 7000); }
     };
@@ -4964,14 +5057,15 @@
       if (e && e.full) { mid('<div style="font-size:34px">🙏</div><div>البث ممتلئ حالياً<br>سنحاول إدخالك تلقائياً بعد قليل…</div>'); retry(15000); return; }
       retry();
     });
-    setTimeout(function () { if (pc === myPc && myPc.connectionState !== 'connected' && !ms.getVideoTracks().length) retry(); }, 25000);
+    setTimeout(function () { if (pc === myPc && !vid.classList.contains('on')) retry(); }, 25000);
   }
-  function retry(ms_) {
+  function retry(t) {
     clearTimeout(retryT);
     if (!open || !live) return;
     tries++;
-    if (tries > 2) mid('<div class="lv-spin"></div><div>الاتصال ضعيف، جارِ إعادة المحاولة…</div>');
-    retryT = setTimeout(connect, ms_ || Math.min(2000 * tries, 10000));
+    if (tries > 2) mid('<div class="lv-spin"></div><div>الاتصال ضعيف، جارِ إعادة المحاولة…</div><button class="lv-btn" type="button" id="lv-rt">إعادة الاتصال</button>');
+    var b = $('lv-rt'); if (b) b.onclick = function () { tries = 0; connect(); };
+    retryT = setTimeout(connect, t || Math.min(2000 * tries, 10000));
   }
   function wfetch(s, path, method, body, tok) {
     var h = { 'Content-Type': 'application/json' }; if (tok) h['X-Tok'] = tok;
@@ -5021,8 +5115,38 @@
       .then(function (a) { if (pc === myPc) return myPc.setRemoteDescription({ type: 'answer', sdp: a.sdp }); });
   }
 
-  /* ---------- المشاهدون ---------- */
+  /* ---------- المشاهدون + الإعجابات + المشاركة ---------- */
   function heartbeat() { if (open && live) send('/viewers/' + VID + '.json', { '.sv': 'timestamp' }).catch(function () {}); }
+  var pendLk = 0, lkT = null, localLk = 0, myLikesSent = 0;
+  function like() {
+    if (!live) return;
+    var b = $('lv-like'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+    hearts(1); pendLk++; localLk = Math.max(localLk, (lastLk || 0)) + 1; $('lv-lkn').textContent = fmtN(localLk);
+    if (!lkT) lkT = setTimeout(flushLikes, 1500);
+  }
+  function flushLikes() {
+    clearTimeout(lkT); lkT = null; if (!pendLk) return;
+    var n = Math.min(pendLk, 50); pendLk -= n; myLikesSent += n;
+    send('/likes.json', { '.sv': { increment: n } }).catch(function () {});
+    if (pendLk) lkT = setTimeout(flushLikes, 1500);
+  }
+  function hearts(n) {
+    var stg = $('lv-stage'); if (!stg) return;
+    for (var i = 0; i < n; i++) (function (i) {
+      setTimeout(function () {
+        var h = el('div', { 'class': 'lv-heart' }, ['❤️', '💖', '💗', '💓', '🤍'][Math.random() * 5 | 0]);
+        h.style.cssText += ';bottom:' + (120 + Math.random() * 20) + 'px;left:' + (20 + Math.random() * 20) + 'px;font-size:' + (20 + Math.random() * 12) + 'px';
+        stg.appendChild(h);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { h.style.transform = 'translate(' + (Math.random() * 50 - 10) + 'px,-' + (180 + Math.random() * 140) + 'px) rotate(' + (Math.random() * 40 - 20) + 'deg)'; h.style.opacity = '0'; }); });
+        setTimeout(function () { h.remove(); }, 2300);
+      }, i * 170);
+    })(i);
+  }
+  function share() {
+    var url = location.origin + location.pathname + '?live', title = (st && st.title) || 'بث مباشر – منصة منقذ المهني';
+    if (navigator.share) { navigator.share({ title: title, text: '🔴 ' + title, url: url }).catch(function () {}); return; }
+    try { navigator.clipboard.writeText(url).then(function () { toast('تم نسخ رابط البث ✓'); }, function () { toast(url); }); } catch (e) { toast(url); }
+  }
 
   /* ---------- التعليقات ---------- */
   var cms = [], lastKey = null, cmN = 0, lastSend = 0;
@@ -5033,24 +5157,24 @@
       : '?orderBy=' + encodeURIComponent('"$key"') + '&startAt=' + encodeURIComponent('"' + lastKey + '"');
     get('/comments.json' + q).then(function (o) {
       var arr = [];
-      if (o && typeof o === 'object') for (var k in o) if (o[k] && typeof o[k] === 'object') arr.push({ id: k, n: o[k].n, t: o[k].t, a: o[k].a });
+      if (o && typeof o === 'object') for (var k in o) if (o[k] && typeof o[k] === 'object') arr.push({ id: k, u: o[k].u, n: o[k].n, t: o[k].t, a: o[k].a });
       arr.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
       if (full || !lastKey) {
         var mine = cms.filter(function (c) { return c.local; });
         cms = arr.concat(mine.filter(function (m) { return !arr.some(function (x) { return x.id === m.id; }); }));
-      } else {
-        arr.forEach(function (c) { if (!cms.some(function (x) { return x.id === c.id; })) cms.push(c); });
-      }
+      } else arr.forEach(function (c) { if (!cms.some(function (x) { return x.id === c.id; })) cms.push(c); });
       cms.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
       if (cms.length > 40) cms = cms.slice(-40);
       if (arr.length) lastKey = arr[arr.length - 1].id;
       renderCm();
-    }).catch(function () {}).then(function () { cmN++; cmT = setTimeout(function () { pollCm(cmN % 8 === 0); }, 2500); });
+    }).catch(function () {}).then(function () { cmN++; cmT = setTimeout(function () { pollCm(cmN % 6 === 0); }, 2500); });
   }
   function renderCm() {
     var h = $('lv-cms'); if (!h) return;
+    var me = ls('naji_live_uid');
     h.innerHTML = cms.slice(-14).map(function (c) {
-      return '<div class="lv-c' + (c.a ? ' adm' : '') + '"><b>' + esc(c.n) + (c.a ? ' ✓' : '') + '</b>' + esc(c.t) + '</div>';
+      needUser(c.u);
+      return '<div class="lv-c' + (c.a ? ' adm' : '') + (me && c.u === me ? ' me' : '') + '">' + (c.a ? '<span class="lv-av" style="background:#0ea5e9">م</span>' : avHtml(c.u, c.n)) + '<div class="b"><b>' + esc(c.n) + (c.a ? ' ✓' : '') + '</b>' + esc(c.t) + '</div></div>';
     }).join('');
   }
   function commentsUi() {
@@ -5059,32 +5183,155 @@
     $('lv-form').style.display = on && live ? '' : 'none';
     $('lv-closed').style.display = !on && live ? '' : 'none';
   }
+
+  /* ---------- الهوية: حساب الدردشة + تسجيل دخول البث ---------- */
+  var liveApp = null, liveAuthP = null;
+  function liveAuth() {
+    if (liveAuthP) return liveAuthP;
+    liveAuthP = new Promise(function (res, rej) {
+      try {
+        liveApp = firebase.apps.filter(function (a) { return a.name === 'live'; })[0] || firebase.initializeApp(FB_LIVE, 'live');
+        var au = liveApp.auth();
+        var un = au.onAuthStateChanged(function (u) {
+          if (u) { un(); ls('naji_live_uid', u.uid); res(au); }
+          else au.signInAnonymously().catch(function (e) { un(); rej(e); });
+        });
+      } catch (e) { rej(e); }
+    });
+    liveAuthP.catch(function () { liveAuthP = null; });
+    return liveAuthP;
+  }
+  function bridge() { return window.__chatBridge && window.__chatBridge.ok && window.__chatBridge.ok() ? window.__chatBridge : null; }
+  function prepIdentity() { var b = bridge(); if (b) { try { b.start(); } catch (e) {} } liveAuth().catch(function () {}); }
+  function waitChat(ms) {
+    var b = bridge();
+    return new Promise(function (res) {
+      var t0 = Date.now();
+      (function chk() {
+        var m = b.me(), j = document.getElementById('chat-join');
+        if (m.registered && m.name) return res(m);
+        if (j && !j.classList.contains('hidden') && Date.now() - t0 > 600) return res(null);
+        if (Date.now() - t0 > ms) return res(null);
+        setTimeout(chk, 200);
+      })();
+    });
+  }
+  /* نافذة تسجيل الدردشة نفسها، تظهر فوق البث */
+  var chatWrap = null, moved = [], cssDone = false, wrapResolve = null, wrapT = null;
+  function cloneChatCss() {
+    if (cssDone) return; cssDone = true;
+    var out = [];
+    function walk(rules) {
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.cssRules && r.media) { var inner = []; var o = out; out = inner; walk(r.cssRules); out = o; if (inner.length) out.push('@media ' + r.media.mediaText + '{' + inner.join('') + '}'); }
+        else if (r.selectorText && r.selectorText.indexOf('#chat-app') >= 0) out.push(r.cssText.split('#chat-app').join('#lv-chatwrap'));
+      }
+    }
+    for (var s = 0; s < document.styleSheets.length; s++) { try { walk(document.styleSheets[s].cssRules || []); } catch (e) {} }
+    var st2 = document.createElement('style'); st2.textContent = out.join('\n'); document.head.appendChild(st2);
+  }
+  function openChatJoin() {
+    var b = bridge(); if (!b) return Promise.resolve(false);
+    cloneChatCss();
+    if (!chatWrap) {
+      chatWrap = el('div', { id: 'lv-chatwrap' }, '<button id="lv-cwx" type="button" aria-label="إغلاق">×</button>');
+      chatWrap.querySelector('#lv-cwx').onclick = function () { restoreChat(); };
+      /* زر «رجوع» الخاص بالدردشة يغلق النافذة فقط هنا */
+      chatWrap.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('button') : null; if (t && /exitChatFullscreen/.test(t.getAttribute('onclick') || '')) { e.stopPropagation(); e.preventDefault(); restoreChat(); } }, true);
+    }
+    $('lv-stage').appendChild(chatWrap);
+    moved = [];
+    ['chat-join', 'chat-card', 'chat-toast'].forEach(function (id) { var e = document.getElementById(id); if (e) { moved.push([e, e.parentNode, e.nextSibling]); chatWrap.appendChild(e); } });
+    try { $('lv-in').blur(); } catch (e) {}
+    b.join();
+    return new Promise(function (res) {
+      wrapResolve = res; var seenJoin = false, okSince = 0;
+      clearInterval(wrapT);
+      wrapT = setInterval(function () {
+        var m = b.me(), j = document.getElementById('chat-join'), c = document.getElementById('chat-card');
+        var jOpen = j && !j.classList.contains('hidden'), cOpen = c && !c.classList.contains('hidden');
+        if (jOpen) seenJoin = true;
+        /* بعد التسجيل ننتظر قليلاً حتى تظهر بطاقة معرّف الحساب ويغلقها الطالب */
+        if (m.registered && !jOpen && !cOpen && (seenJoin || m.name)) { if (!okSince) okSince = Date.now(); else if (Date.now() - okSince > 1500) restoreChat(true); }
+        else okSince = 0;
+      }, 300);
+    });
+  }
+  function restoreChat(ok) {
+    clearInterval(wrapT);
+    if (moved.length) { moved.forEach(function (x) { try { if (x[2] && x[2].parentNode === x[1]) x[1].insertBefore(x[0], x[2]); else x[1].appendChild(x[0]); } catch (e) {} }); moved = []; }
+    if (chatWrap && chatWrap.parentNode) chatWrap.parentNode.removeChild(chatWrap);
+    var b = bridge(); if (b) { try { b.idle(); } catch (e) {} }
+    if (wrapResolve) { var r = wrapResolve; wrapResolve = null; r(!!ok); }
+  }
+  function thumb64(src) {
+    return new Promise(function (res) {
+      if (!src) return res('');
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = function () { try { var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), s = Math.max(64 / im.width, 64 / im.height); x.drawImage(im, (64 - im.width * s) / 2, (64 - im.height * s) / 2, im.width * s, im.height * s); res(c.toDataURL('image/jpeg', .72)); } catch (e) { res(/^https:\/\//.test(src) && src.length < 500 ? src : ''); } };
+      im.onerror = function () { res(''); };
+      im.src = src;
+    });
+  }
   function askName(cb) {
     var box = el('div', { id: 'lv-name' }, '<div class="lv-sh"><h4>اكتب اسمك حتى يظهر مع تعليقك</h4><input id="lv-nm" maxlength="24" placeholder="الاسم"><button class="lv-btn" type="button" id="lv-nmok" style="width:100%">متابعة</button></div>');
     $('lv-stage').appendChild(box);
     var i = $('lv-nm'); setTimeout(function () { i.focus(); }, 50);
-    box.onclick = function (e) { if (e.target === box) box.remove(); };
-    function ok() { var n = i.value.replace(/\s+/g, ' ').trim().slice(0, 24); if (!n) { i.focus(); return; } ls('naji_live_name', n); box.remove(); cb(n); }
+    box.onclick = function (e) { if (e.target === box) { box.remove(); cb(null); } };
+    function ok() { var n = i.value.replace(/\s+/g, ' ').trim().slice(0, 24); if (n.length < 2) { i.focus(); return; } ls('naji_live_name', n); box.remove(); cb({ name: n, avatar: '' }); }
     $('lv-nmok').onclick = ok; i.onkeydown = function (e) { if (e.key === 'Enter') ok(); };
   }
+  /* ترجع {name, avatar} من حساب الدردشة، أو تفتح نافذة تسجيلها */
+  function identity() {
+    var b = bridge();
+    if (!b) { var n = ls('naji_live_name'); if (n) return Promise.resolve({ name: n, avatar: '' }); return new Promise(function (res) { askName(res); }); }
+    b.start();
+    var m = b.me(); if (m.registered && m.name) return Promise.resolve(m);
+    return waitChat(5000).then(function (m2) {
+      if (m2) return m2;
+      return openChatJoin().then(function (ok) { var m3 = b.me(); return ok && m3.registered && m3.name ? m3 : null; });
+    });
+  }
+  var busy = false;
   function sendComment() {
     var inp = $('lv-in'), t = inp.value.replace(/\s+/g, ' ').trim().slice(0, 200);
-    if (!t) return;
-    var name = ls('naji_live_name');
-    if (!name) return askName(function () { sendComment(); });
-    if (Date.now() - lastSend < 3000) { toast('انتظر لحظة قبل التعليق التالي'); return; }
-    lastSend = Date.now(); inp.value = '';
-    var btn = $('lv-send'); btn.disabled = true;
-    send('/comments.json', { n: name, t: t, at: { '.sv': 'timestamp' } }, 'POST').then(function (r) {
-      if (r && r.name && !cms.some(function (x) { return x.id === r.name; })) { cms.push({ id: r.name, n: name, t: t, local: true }); renderCm(); }
+    if (!t || busy) return;
+    var slow = Math.max(3, +(st && st.slow) || 0) * 1000, wait = slow - (Date.now() - lastSend);
+    if (wait > 0) { toast('انتظر ' + Math.ceil(wait / 1000) + ' ثانية قبل التعليق التالي'); return; }
+    busy = true; var btn = $('lv-send'); btn.disabled = true;
+    identity().then(function (me) {
+      if (!me) return;
+      return liveAuth().then(function (au) {
+        var u = au.currentUser; if (!u) throw new Error('auth');
+        return u.getIdToken().then(function (tok) {
+          var name = String(me.name).slice(0, 24), sig = name + '|' + (me.avatar || '').length;
+          var prof = ls('naji_live_prof') === u.uid + '|' + sig ? Promise.resolve() :
+            thumb64(me.avatar).then(function (p) { var o = { n: name }; if (p) o.p = p; users[u.uid] = o; return send('/users/' + u.uid + '.json', o, 'PUT', tok).then(function () { ls('naji_live_prof', u.uid + '|' + sig); }); });
+          return prof.catch(function () {}).then(function () {
+            inp.value = ''; lastSend = Date.now();
+            return send('/comments.json', { u: u.uid, n: name, t: t, at: { '.sv': 'timestamp' } }, 'POST', tok).then(function (r) {
+              if (r && r.name && !cms.some(function (x) { return x.id === r.name; })) { cms.push({ id: r.name, u: u.uid, n: name, t: t, local: true }); renderCm(); }
+            }).catch(function (e) {
+              inp.value = t; lastSend = 0;
+              if (e && (e.status === 401 || e.status === 403)) {
+                return get('/muted/' + u.uid + '.json').then(function (m) {
+                  if (m && m.until > Date.now() + clockOff) toast(m.until > 8e15 ? 'تم إيقافك عن التعليق في البث' : 'تم إيقافك عن التعليق مؤقتاً');
+                  else toast('التعليقات مغلقة حالياً');
+                }).catch(function () { toast('التعليقات مغلقة حالياً'); });
+              }
+              toast('تعذّر الإرسال، تحقق من الإنترنت');
+            });
+          });
+        });
+      });
     }).catch(function (e) {
-      inp.value = t; lastSend = 0;
-      toast(e && (e.status === 401 || e.status === 403) ? 'التعليقات مغلقة حالياً' : 'تعذّر الإرسال، تحقق من الإنترنت');
-    }).then(function () { btn.disabled = false; });
+      toast(e && e.code === 'auth/operation-not-allowed' ? 'التعليقات غير مفعّلة بعد' : 'تعذّر الإرسال، تحقق من الإنترنت');
+    }).then(function () { busy = false; btn.disabled = false; });
   }
 
   /* ---------- البدء ---------- */
-  function start() { setTimeout(poll, 1500); }
+  function start() { setTimeout(poll, 1200); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.__naji_live = { open: function () { openLive(); }, state: function () { return st; } };
 })();
